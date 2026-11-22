@@ -1,0 +1,534 @@
+\chapter{Resultados e discussão}
+
+Abaixo mostraremos o resultado de uma batéria de execuções que foi executada, a \texttt{20261022T182537Z}.
+
+\section{Cenário de referência e comparação com o Histórico 2025}
+
+Esse cenário que atua como balizador do projeto, detêm a aproximação mais fiel, dada as simplificações já explicadas, com o histórico usado como controle deste projeto.
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Histórico 2025 e cenário de referência]{Comparação entre o Histórico 2025 e o cenário de referência. Os resultados simulados são apresentados como média $\pm$ desvio padrão de 100 execuções.}
+\label{tab-historico-referencia}
+\begin{tabular}{p{6.0cm}|p{4.3cm}|p{4.3cm}}
+\hline
+\textbf{Indicador} & \textbf{Histórico 2025} & \textbf{Referência}\\
+\hline
+Produção de gasolina A ($10^6\,\mathrm{m^3}$) &
+$28{,}25$ & $33{,}32 \pm 0{,}07$\\
+\hline
+Demanda estimada ($10^6\,\mathrm{m^3}$) &
+$33{,}44$ & $33{,}44$\\
+\hline
+\ac{FUT} (\%) &
+$82{,}8$ & $98{,}4 \pm 0{,}3$\\
+\hline
+Cobertura nacional (\%) &
+$84{,}47$ & $99{,}16 \pm 0{,}24$\\
+\hline
+Cobertura efetiva (\%) &
+$75{,}77$ a $84{,}47$\textsuperscript{1} &
+$99{,}08 \pm 0{,}28$\\
+\hline
+\end{tabular}
+\legend{Fonte: Elaborado pelo autor.}
+{\footnotesize \textsuperscript{1}Limites calculados sob diferentes hipóteses de transferência entre regiões; não constituem um intervalo de confiança.\par}
+\end{table}
+ 
+A Tabela~\ref{tab-historico-referencia} e a
+Figura~\ref{fig-historico-referencia} comparam o cenário de referência
+com o Histórico 2025. Sob as condições simuladas, as 11 refinarias
+consideradas produzem, em média, $33{,}32\times10^6\,\mathrm{m^3}$ de
+gasolina A, $5{,}07\times10^6\,\mathrm{m^3}$ ($17{,}9\%$) a mais que o
+registrado em 2025. Com isso, a cobertura nacional passa de $84{,}47\%$
+para $99{,}16\%$, e o déficit, que em 2025 foi de
+$5{,}19\times10^6\,\mathrm{m^3}$, cai para cerca de
+$0{,}12\times10^6\,\mathrm{m^3}$. Os desvios padrão são pequenos em
+relação às diferenças observadas, o que indica que esse resultado é
+estável frente à variação dos rendimentos e das falhas de transporte
+sorteados.
+ 
+\begin{figure}[htb]
+\centering
+\caption[Histórico 2025 e cenário de referência]{Comparação entre o Histórico 2025 e o cenário de referência: (a) produção anual de gasolina A frente à demanda estimada; (b) fator de utilização e coberturas. As barras de erro indicam $\pm$ um desvio padrão das 100 execuções.}
+
+\label{fig-historico-referencia}
+\includegraphics[width=\textwidth]{Figuras/historico_referencia.png}
+\legend{Fonte: Elaborado pelo autor.}
+\end{figure}
+ 
+O principal fator por trás desse ganho é a utilização da capacidade
+instalada. O \ac{FUT} médio sobe de $82{,}8\%$ para $98{,}4\%$, um
+aumento relativo de $18{,}8\%$, muito próximo do aumento de produção
+($17{,}9\%$). Ou seja, a quase totalidade do ganho decorre de operar
+as refinarias existentes de forma mais intensa e coordenada, e não da
+construção de nova capacidade. Contribui também para esse resultado a
+hipótese de operação normal da \ac{REAM} e da \ac{RPCC}, cuja produção
+de gasolina foi nula em parte de 2025
+(Seção~\ref{sec:hipoteses-dados}).
+ 
+% VERIFICAR: separar as duas contribuições (FUT mais alto e retomada
+% da REAM/RPCC). Uma execução da referência com essas duas refinarias
+% nos rendimentos observados mostraria quanto do ganho vem de cada fonte.
+ 
+Esse nível de utilização, contudo, é elevado. Embora o \ac{FUT} das
+refinarias da Petrobras tenha superado $95\%$ em diversos meses
+recentes \cite{petrobras2025}, manter todo o parque próximo de $98\%$
+durante um ano inteiro exigiria adiar paradas de manutenção, o que
+dificilmente é sustentável por vários anos consecutivos. O resultado
+da referência deve ser lido, portanto, como uma estimativa do
+potencial da capacidade existente, e não como uma meta operacional
+permanente. O Cenário~9 (variação do teto de \ac{FUT}) e o Cenário~6
+(manutenção escalonada) avaliam justamente o quanto da cobertura se
+mantém com utilizações mais baixas e com refinarias paradas.
+ 
+% VERIFICAR: o FUT histórico de 82,8% fica abaixo do FUT médio de
+% 91% divulgado pela Petrobras para 2025. A diferença provavelmente
+% vem da inclusão da REAM e da RPCC no recorte. Vale explicar em uma
+% frase como os 82,8% foram calculados (média simples ou ponderada
+% pela capacidade?).
+ 
+A cobertura efetiva ($99{,}08\%$) ficou muito próxima da cobertura
+nacional ($99{,}16\%$). Isso significa que a gasolina produzida chega
+às regiões que dela necessitam, mesmo com taxas de falha de entrega
+entre $1\%$ e $5\%$ por rota, valores elevados para o transporte de
+combustíveis. A comparação desse indicador com o histórico, porém,
+exige cautela: a demanda regional do modelo foi estimada com base na
+população (Censo de 2022), e o consumo de combustível não é
+proporcional à população, pois depende, entre outros fatores, da
+atividade econômica, da frota e do grau de industrialização de cada
+região. Por esse motivo, o valor histórico da cobertura efetiva é
+apresentado como uma faixa, e não como um valor único.
+
+\section{Distribuição regional da produção e dependência logística}
+ 
+A Tabela~\ref{tab-resultados-regionais} apresenta, para cada região, a
+demanda estimada, a autossuficiência (razão entre a produção das
+refinarias da região e sua demanda) e a cobertura efetiva obtida no
+cenário de referência. A Figura~\ref{fig-autossuficiencia-regional}
+apresenta os mesmos resultados de forma gráfica, junto com o saldo
+entre produção e demanda de cada região.
+ 
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Produção e atendimento regional]{Demanda, autossuficiência e cobertura efetiva por região. Os resultados da referência são apresentados como média $\pm$ desvio padrão de 100 execuções.}
+\label{tab-resultados-regionais}
+\begin{tabular}{p{2.1cm}|p{2.4cm}|p{3.1cm}|p{3.4cm}|p{3.6cm}}
+\hline
+\textbf{Região} &
+\textbf{Demanda ($10^6\,\mathrm{m^3}$)} &
+\textbf{Autossuficiência histórica (\%)} &
+\textbf{Autossuficiência na referência (\%)} &
+\textbf{Cobertura efetiva na referência (\%)}\\
+\hline
+Norte &
+$2{,}86$ & $11{,}9$ &
+$24{,}0 \pm 0{,}2$ & $96{,}4 \pm 3{,}1$\\
+\hline
+Nordeste &
+$9{,}00$ & $37{,}9$ &
+$60{,}8 \pm 0{,}6$ & $97{,}8 \pm 1{,}6$\\
+\hline
+Sudeste\textsuperscript{1} &
+$16{,}65$ & $106{,}5$ &
+$117{,}2 \pm 0{,}3$ & $100{,}0 \pm 0{,}0$\\
+\hline
+Sul &
+$4{,}93$ & $137{,}0$ &
+$154{,}9 \pm 1{,}1$ & $100{,}0 \pm 0{,}0$\\
+\hline
+\end{tabular}
+\legend{Fonte: Elaborado pelo autor.}
+{\footnotesize \textsuperscript{1}Inclui a demanda atribuída ao Centro-Oeste no modelo.\par}
+\end{table}
+ 
+\begin{figure}[htb]
+\centering
+\caption[Autossuficiência e saldo regional]{Resultados regionais: (a) autossuficiência no Histórico 2025 e no cenário de referência; (b) saldo entre produção e demanda de cada região na referência. As barras de erro indicam $\pm$ um desvio padrão das 100 execuções.}
+\label{fig-autossuficiencia-regional}
+\includegraphics[width=\textwidth]{Figuras/autossuficiencia_regional.png}
+\legend{Fonte: Elaborado pelo autor.}
+\end{figure}
+ 
+O aumento da produção beneficia todas as regiões, mas não altera o
+padrão geográfico do abastecimento. Norte e Nordeste permanecem
+dependentes de outras regiões: suas refinarias cobrem apenas $24{,}0\%$
+e $60{,}8\%$ das respectivas demandas, o que corresponde a déficits de
+aproximadamente $2{,}2$ e $3{,}5\times10^6\,\mathrm{m^3}$ por ano. O
+Norte é o caso mais crítico, pois conta com uma única refinaria, a
+\ac{REAM}. Sudeste e Sul, por sua vez, produzem excedentes de cerca de
+$2{,}9$ e $2{,}7\times10^6\,\mathrm{m^3}$, respectivamente. Ainda
+assim, a cobertura efetiva supera $96\%$ em todas as regiões, porque os
+excedentes do Sul e do Sudeste são transferidos para suprir as faltas
+do Norte e do Nordeste.
+ 
+% VERIFICAR: a cobertura do Norte depende do transporte rodoviário
+% até Manaus, que não corresponde à realidade (o abastecimento é
+% fluvial). Isso merece uma frase aqui ou nas limitações.
+% Resposta: Eu coloquei em alguns pontos do texto que sim, isso é uma simplificação que no geral "prejudica" o sistema, pois existem também os fluxos via dutos que são bem mais eficientes que caminhões. Mas posso por mais enfâse nisso aqui também
+ 
+O Norte e o Nordeste também apresentam os maiores desvios padrão da
+cobertura efetiva ($3{,}1$ e $1{,}6$ pontos percentuais), enquanto o
+Sul e o Sudeste são atendidos integralmente em todas as execuções.
+Por dependerem de remessas, essas regiões estão mais expostas às
+falhas de entrega sorteadas, e a variabilidade de seu atendimento
+reflete essa exposição.
+ 
+Esses resultados devem ser interpretados à luz da simplificação
+adotada para a demanda regional, estimada com base na população. O
+consumo de combustíveis não é proporcional à população: depende da
+frota, da renda e da atividade econômica de cada região. Em 2024, por
+exemplo, o Nordeste respondeu por $21{,}8\%$ das vendas nacionais de
+gasolina C \cite{anp2025}, embora concentre cerca de $27\%$ da
+população do país. A estimativa per capita tende, portanto, a
+superestimar a demanda nordestina e a subestimar a de regiões com
+maior frota por habitante, como o Sul. Em consequência, o déficit do
+Nordeste e o excedente do Sul na Tabela~\ref{tab-resultados-regionais}
+são provavelmente maiores do que seriam com a demanda real. Mesmo
+com essa limitação, o resultado identifica corretamente quais regiões
+dependem de transferências e, portanto, onde a ampliação da capacidade
+de refino ou da infraestrutura logística teria maior impacto.
+ 
+% VERIFICAR: conferir a participação do Sul e do Centro-Oeste na
+% Tabela 3.5 do Anuário da ANP. Usar essas participações no modelo,
+% em lugar da população, eliminaria essa limitação.
+ 
+Conclui-se, por fim, que aumentar a produção nacional não basta para
+garantir o abastecimento de todo o país. Na referência, a produção
+total é praticamente igual à demanda nacional, mas cerca de
+$5{,}7\times10^6\,\mathrm{m^3}$ por ano, o equivalente a $17\%$ da
+demanda, precisam ser transferidos entre regiões. Com a capacidade
+instalada atual das refinarias consideradas, o atendimento pleno
+depende, portanto, tanto do planejamento da produção quanto de uma
+logística de transferência robusta.
+
+\section{Efeito dos cenários sobre a cobertura}
+
+Tomando a referência agora como experimento base, fazemos uma série de alterações em algumas das condições de simulação selecionadas, como rendimento, paradas das refinarias, choques de demanda e etc, e comparamos o quanto cada uma dessas mudanças impacta no resultado do projeto.
+
+\subsection{Alterações na produção e na demanda}
+
+A Tabela~\ref{tab-cenarios-producao-demanda} compara a cobertura
+efetiva da referência com a dos cenários que alteram o rendimento,
+a disponibilidade das refinarias ou a demanda.
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Efeito das alterações produtivas e de demanda]{Cobertura efetiva média e diferença média pareada em relação à referência nos cenários de alterações produtivas e de demanda.}
+\label{tab-cenarios-producao-demanda}
+\begin{tabular}{p{5.4cm}|p{4.3cm}|p{4.9cm}}
+\hline
+\textbf{Cenário} &
+\textbf{Cobertura efetiva (\%)} &
+\textbf{Diferença para a referência (p.p.)}\\
+\hline
+Referência &
+$99{,}08$ & ---\\
+\hline
+Rendimento mínimo &
+$83{,}23$ & $-15{,}85$\\
+\hline
+Paradas produtivas &
+$92{,}32$ & $-6{,}76$\\
+\hline
+Manutenção escalonada &
+$91{,}09$ & $-7{,}99$\\
+\hline
+Choque de demanda &
+$88{,}05$ & $-11{,}03$\\
+\hline
+Demanda mensal &
+$94{,}54$ & $-4{,}54$\\
+\hline
+\end{tabular}
+\legend{Fonte: Produzido pelos autores}
+\end{table}
+
+A Figura~\ref{fig-diferencas-cobertura-cenarios} reúne as diferenças
+pareadas de cobertura efetiva em relação à referência. Entre as
+alterações na produção e na demanda, o rendimento mínimo provocou a
+maior redução, de $15{,}85$ pontos percentuais (p.p.), seguido pelo
+choque de demanda, com queda de $11{,}03$ p.p. A redução foi de
+$7{,}99$ p.p. na manutenção escalonada e de $6{,}76$ p.p. nas
+paradas produtivas. A demanda mensal apresentou a menor queda desse
+grupo, de $4{,}54$ p.p. Essas magnitudes correspondem às condições
+testadas em cada cenário, como o aumento de $15\%$ da demanda no
+cenário de choque.
+
+\begin{figure}[htbp]
+\centering
+\caption[Diferenças de cobertura efetiva em relação à referência]{Diferenças médias pareadas de cobertura efetiva anual e intervalos de confiança individuais de 95\%, com 100 pares de execuções por cenário. O zero indica ausência de diferença em relação à referência.}
+\label{fig-diferencas-cobertura-cenarios}
+\includegraphics[width=\textwidth]{Figuras/diferencas_cobertura_cenarios.png}
+\legend{Fonte: Elaborado pelo autor com dados do simulador.}
+\end{figure}
+
+\subsection{Restrições e falhas no transporte}
+
+Os dois cenários logísticos afetam o transporte de formas diferentes.
+No cenário de falhas elevadas nas remessas, a probabilidade de falha
+por rota varia de $41\%$ a $100\%$. No cenário de rotas bloqueadas,
+o bloqueio das principais ligações ainda permite o uso de rotas
+alternativas.
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Efeito das restrições logísticas]{Coberturas médias nacional e efetiva e diferença média pareada da cobertura efetiva em relação à referência nos cenários logísticos.}
+\label{tab-cenarios-logisticos}
+\begin{tabular}{p{4.4cm}|p{3.1cm}|p{3.1cm}|p{4.0cm}}
+\hline
+\textbf{Cenário} &
+\textbf{Cobertura nacional (\%)} &
+\textbf{Cobertura efetiva (\%)} &
+\textbf{Diferença efetiva para a referência (p.p.)}\\
+\hline
+Referência &
+$99{,}16$ & $99{,}08$ & ---\\
+\hline
+Falhas elevadas nas remessas &
+$98{,}52$ & $83{,}06$ & $-16{,}03$\\
+\hline
+Rotas bloqueadas &
+$98{,}92$ & $98{,}79$ & $-0{,}30$\\
+\hline
+\end{tabular}
+\legend{Fonte: Produzido pelos autores}
+\end{table}
+
+Com falhas elevadas nas remessas, a cobertura nacional ficou em
+$98{,}52\%$, enquanto a cobertura efetiva caiu para $83{,}06\%$.
+A Figura~\ref{fig-cobertura-regional-cenarios-logisticos} mostra onde
+essa perda se concentrou. A cobertura efetiva média caiu para
+$24{,}9\%$ no Norte e $60{,}9\%$ no Nordeste, regiões que dependem das
+remessas, enquanto Sudeste e Sul mantiveram $100\%$ nesse cenário.
+Com o bloqueio de rotas, as médias de cobertura no Norte e no Nordeste
+foram de $94{,}5\%$ e $97{,}3\%$, respectivamente, mais próximas dos
+valores da referência.
+
+\begin{figure}[htbp]
+\centering
+\caption[Cobertura efetiva regional nos cenários logísticos]{Cobertura efetiva anual por região na referência e nos cenários logísticos. Cada barra representa a média de 100 execuções.}
+\label{fig-cobertura-regional-cenarios-logisticos}
+\includegraphics[width=\textwidth]{Figuras/cobertura_regional_cenarios_logisticos.png}
+\legend{Fonte: Elaborado pelo autor com dados do simulador.}
+\end{figure}
+
+\section{Sensibilidade ao teto de utilização das refinarias}
+
+Cada teto de utilização representa uma condição operacional do
+planejador, com dez execuções por condição. A análise considera os
+dez tetos separadamente, de $80\%$ a $98\%$, em incrementos de
+$2$ pontos percentuais (p.p.).
+
+\subsection{Cobertura efetiva por teto}
+
+A Tabela~\ref{tab-cobertura-teto-utilizacao} e a
+Figura~\ref{fig-sensibilidade-cobertura-teto-fut} apresentam a
+cobertura efetiva anual média para os dez tetos de utilização
+testados. A cobertura aumentou a cada elevação do teto, passando de
+$80{,}83\%$ com teto de $80\%$ para $98{,}77\%$ com teto de $98\%$.
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Cobertura efetiva por teto de utilização]{Cobertura efetiva média para todos os tetos de utilização das refinarias, com dez execuções por teto.}
+\label{tab-cobertura-teto-utilizacao}
+\begin{tabular}{p{4.6cm}|p{10.0cm}}
+\hline
+\textbf{Teto configurado (\%)} &
+\textbf{Cobertura efetiva média (\%)}\\
+\hline
+$80$ & $80{,}83$\\
+\hline
+$82$ & $82{,}68$\\
+\hline
+$84$ & $84{,}81$\\
+\hline
+$86$ & $86{,}88$\\
+\hline
+$88$ & $89{,}01$\\
+\hline
+$90$ & $90{,}93$\\
+\hline
+$92$ & $92{,}91$\\
+\hline
+$94$ & $94{,}89$\\
+\hline
+$96$ & $96{,}86$\\
+\hline
+$98$ & $98{,}77$\\
+\hline
+\end{tabular}
+\legend{Fonte: Produzido pelos autores}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\caption[Cobertura efetiva por teto de utilização]{Cobertura efetiva anual média para os dez tetos de utilização testados. As barras indicam um desvio padrão acima e abaixo da média de dez execuções por teto.}
+\label{fig-sensibilidade-cobertura-teto-fut}
+\includegraphics[width=\textwidth]{Figuras/sensibilidade_cobertura_teto_fut.png}
+\legend{Fonte: Elaborado pelo autor com dados do simulador.}
+\end{figure}
+
+Com o teto de $84\%$, a cobertura efetiva média simulada foi de
+$84{,}81\%$, numericamente próxima da cobertura nacional de
+$84{,}47\%$ do Histórico 2025. A comparação coloca lado a lado
+indicadores distintos, pois a cobertura simulada considera o
+atendimento regional e a cobertura histórica é nacional.
+
+\subsection{Comparação de cada teto com a referência}
+
+A Figura~\ref{fig-diferencas-cobertura-tetos-fut} compara cada teto
+com as dez execuções correspondentes da referência, cujo teto é
+de $100\%$. A diferença média de cobertura efetiva em relação à
+referência diminui em magnitude ao longo dos tetos, de $-18{,}27$
+p.p. a $80\%$ para $-0{,}41$ p.p. a $98\%$. No teto de $98\%$,
+a diferença não foi estatisticamente significativa ao nível de $5\%$
+após o ajuste de Holm ($p_{\mathrm{aj}} = 0{,}091$). Os intervalos
+mostrados na figura são individuais, sem ajuste por comparações
+múltiplas.
+
+\begin{figure}[htbp]
+\centering
+\caption[Diferenças pareadas de cobertura por teto de utilização]{Diferença média da cobertura efetiva anual entre cada teto de utilização e a referência, em pontos percentuais. As barras indicam intervalos de confiança individuais de 95\% para dez pares de execuções por teto.}
+\label{fig-diferencas-cobertura-tetos-fut}
+\includegraphics[width=\textwidth]{Figuras/diferencas_cobertura_tetos_fut.png}
+\legend{Fonte: Elaborado pelo autor com dados do simulador.}
+\end{figure}
+
+\subsection{Ganhos a cada aumento do teto}
+
+A Figura~\ref{fig-ganhos-degrau-teto-fut} compara os nove
+incrementos de $2$ p.p. entre tetos consecutivos. O ganho médio de
+cobertura efetiva anual ficou entre $1{,}84$ e $2{,}14$ p.p. por
+incremento. A continuidade do atendimento respondeu de forma
+diferente. Entre $80\%$ e $90\%$, os dias com falta passaram de
+$365$ para $359$, em média. A maior redução ocorreu na passagem
+de $94\%$ para $96\%$, com $108{,}3$ dias a menos. De $96\%$ para
+$98\%$, a redução foi de mais $79{,}4$ dias, chegando a uma média
+de $116{,}7$ dias com falta. Mesmo com cobertura efetiva anual
+de $98{,}77\%$ no teto mais alto, portanto, ainda houve falta
+regional em parte do ano.
+
+\begin{figure}[htbp]
+\centering
+\caption[Ganhos por aumento do teto de utilização]{Variações entre tetos consecutivos de utilização: (a) ganho de cobertura efetiva anual; (b) redução no número de dias com falta em pelo menos uma região. As barras mostram diferenças descritivas entre as médias de grupos distintos, com dez execuções por teto.}
+\label{fig-ganhos-degrau-teto-fut}
+\includegraphics[width=\textwidth]{Figuras/ganhos_por_degrau_teto_fut.png}
+\legend{Fonte: Elaborado pelo autor com dados do simulador.}
+\end{figure}
+
+\begin{samepage}
+\section{Continuidade do atendimento ao longo dos dias}
+
+Um dia com falta é registrado quando pelo menos uma região deixa de
+atender toda a sua demanda. A Figura~\ref{fig-continuidade-dias-com-falta}
+compara a frequência dessas faltas com a duração da maior sequência de
+dias em que elas ocorreram.
+
+\end{samepage}
+
+\begin{figure}[htbp]
+\centering
+\caption[Frequência e persistência das faltas]{Número de dias com falta em pelo menos uma região e duração da maior sequência de dias consecutivos com falta. Cada ponto é a média de 100 execuções do cenário.}
+\label{fig-continuidade-dias-com-falta}
+\includegraphics[width=\textwidth]{Figuras/continuidade_dias_com_falta.png}
+\legend{Fonte: Elaborado pelo autor com dados do simulador.}
+\end{figure}
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Continuidade diária do atendimento]{Indicadores de continuidade do atendimento em todos os cenários, apresentados como média e desvio padrão.}
+\label{tab-continuidade-atendimento}
+\begin{tabular}{p{4.2cm}|p{2.7cm}|p{3.8cm}|p{3.9cm}}
+\hline
+\textbf{Cenário} &
+\textbf{Dias com falta} &
+\textbf{Maior sequência de dias com falta} &
+\textbf{Déficit diário acumulado ($Mm^{3}$)}\\
+\hline
+Referência &
+$97 \pm 17$ & $10 \pm 4$ & $0{,}326 \pm 0{,}106$\\
+\hline
+Rendimento mínimo &
+$365 \pm 0$ & $365 \pm 0$ & $5{,}609 \pm 0{,}024$\\
+\hline
+Paradas produtivas &
+$189 \pm 20$ & $101 \pm 12$ & $2{,}575 \pm 0{,}342$\\
+\hline
+Manutenção escalonada &
+$332 \pm 15$ & $142 \pm 51$ & $2{,}979 \pm 0{,}182$\\
+\hline
+Choque de demanda &
+$364 \pm 1$ & $322 \pm 62$ & $4{,}597 \pm 0{,}083$\\
+\hline
+Demanda mensal &
+$257 \pm 43$ & $81 \pm 34$ & $1{,}960 \pm 0{,}490$\\
+\hline
+Falhas elevadas nas remessas &
+$365 \pm 0$ & $365 \pm 0$ & $5{,}667 \pm 0{,}055$\\
+\hline
+Rotas bloqueadas &
+$113 \pm 25$ & $22 \pm 17$ & $0{,}440 \pm 0{,}153$\\
+\hline
+\end{tabular}
+\legend{Fonte: Produzido pelos autores}
+\end{table}
+
+Na referência, houve falta em média em $97$ dias, embora a cobertura
+efetiva anual tenha sido de $99{,}08\%$. Com o bloqueio de rotas, a
+cobertura ficou próxima da referência ($98{,}79\%$), mas a maior
+sequência de faltas passou de cerca de $10$ para $22$ dias, em média.
+Com rendimento mínimo ou falhas elevadas nas remessas, houve falta
+nos $365$ dias de cada execução.
+
+\section{Síntese e limitações dos resultados}
+
+O modelo então consegue demonstrar que, dada as condições de simulação, o parque pode entregar mais do que foi efetuado de fato no dado histórico de 2025.
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Síntese dos resultados]{Síntese dos principais resultados e de suas implicações para o estudo.}
+\label{tab-sintese-resultados}
+\begin{tabular}{p{4.6cm}|p{10.0cm}}
+\hline
+\textbf{Resultado} & \textbf{Implicação}\\
+\hline
+A referência produz mais que o histórico &
+Há maior contribuição potencial do parque para o atendimento da demanda sob as condições simuladas.\\
+\hline
+Norte e Nordeste dependem de recebimentos &
+O atendimento da demanda exige distribuição de gasolina entre as regiões do modelo.\\
+\hline
+A cobertura responde ao rendimento, à utilização, à disponibilidade e à demanda &
+O potencial de atendimento depende das condições operacionais e da necessidade de consumo considerada.\\
+\hline
+Cobertura anual elevada convive com déficits diários &
+Um balanço anual favorável não assegura continuidade do atendimento ao longo de todos os dias.\\
+\hline
+\end{tabular}
+\legend{Fonte: Produzido pelos autores}
+\end{table}
+
+Porém algumas limitações das condições impostas são de suma importância serem expostas:
+\begin{enumerate}
+    \item A demanda distribuída pela população condiciona diretamente os déficits regionais, uma mudança nesse fator alteraria imediatamente esses resultados;
+    \item A distribuição da demanda uniformemente não representa variações diárias reais;
+    \item As hipóteses de rendimento, apesar de balizadas nos dados da \ac{ANP} disponíveis, influenciam o potencial produtivo;
+    \item A perda sendo decidida no momento do despacho pode antecipar uma reação ótima ao problema de perda de carga;
+    \item A logística simplificada limita a transferência das conclusões para a rede real;
+    \item A incerteza entre execuções não engloba toda a incerteza das premissas do modelo;
+\end{enumerate}
+
+Sobre estes pontos, vale alguns comentários:
+\begin{itemize}
+    \item Sobre o ponto 1, apesar de ser verdade a simplificação acaba por assumir um caráter mais negativo que positivo, como explicado que regiões como o Sul apesar de pouco populosas tem potencialmente demandas mais elevadas que outras regiões, o que garantiria uma melhor cobertura efetiva, mas ainda sim seria exagerado afirmar aqui que foi considerado um cenário pessimista nesse ponto, no máximo seria correto dizer que um cenário neutro foi tomado.
+    \item Ponto 2, apesar de não determinar as variações reais diárias, um modelo preditivo raramente vai conseguir fazer-lo, sempre errando para mais ou menos, portanto a simplificação para fins acadêmicos não provoca um cenário absurdo.
+    \item Ponto 3 é importante tomar como forma que limitar os rendimentos as máximas históricas é tomar uma visão pessimista do modelo e tomar como base também as políticas tomadas pela empresa em 2025, que vai muito além de viabilidade econômica ou capacidade das refinarias.
+    \item Ponto 5, apesar da logística estar simplificada, ela foi tomada de forma pessimista também e para efeitos de teste das outras capacidades do simulador, como a coordenação de números elevados de processos com estado próprio, mas no cenário reais, dutos e outros modais são utilizados, muitos com cargas muito superiores as consideradas aqui, e com velocidades maiores também, de modo que o modelo simulado precisa operar com mais inteligência e velocidade de decisão para efetuar a logística corretamente.
+\end{itemize}
+
+O modelo pressupõe que haja petróleo suficiente para executar o plano
+de produção. Na referência, o processamento médio foi $19{,}1\%$ maior
+que o registrado em 2025 nas mesmas 11 refinarias. A disponibilidade
+desse volume adicional e o impacto econômico de sua aquisição e
+transporte até as refinarias não foram avaliados.

@@ -1,0 +1,1244 @@
+% \chapter{Metodologia}
+
+% \section{Função objetivo do planejamento diário}
+
+% O planejamento diário determina quanto petróleo cada refinaria deve
+% processar, considerando a demanda, os estoques, as chegadas de remessas,
+% a reserva planejada e os limites operacionais. Para isso, utiliza-se
+% uma função objetivo de minimização que combina penalidades associadas
+% à falta, à sobra e à utilização da capacidade de processamento.
+
+% Seja $\mathcal{R}$ o conjunto de regiões e $F_d$ o conjunto de refinarias
+% disponíveis no dia $d$. A função objetivo é definida por:
+
+% \begin{equation}
+% \label{eq:daily-objective-function}
+% \min_{P,u,E}\quad
+% \Biggl[
+%     \sum_{r \in \mathcal{R}} u_{r,d} + u_d
+%     + 10^{-4}
+%       \left(
+%           \sum_{r \in \mathcal{R}} E_{r,d} + E_d
+%       \right) \\
+%     + 10^{-4}
+%       \sum_{\substack{i \in F_d \\ C_{i,d} > 0}}
+%       \frac{P_{i,d}}{C_{i,d}}
+% \Biggr].
+% \end{equation}
+
+% Na expressão \eqref{eq:daily-objective-function}, o índice $r$
+% representa uma região, $i$ representa uma refinaria e $d$ representa
+% o dia de planejamento. As variáveis e os parâmetros utilizados são:
+
+% \begin{itemize}
+%     \item $P_{i,d}$: volume de petróleo a ser processado pela refinaria
+%     $i$ no dia $d$;
+
+%     \item $C_{i,d}$: teto de processamento de petróleo da refinaria
+%     $i$ naquele dia;
+
+%     \item $u_{r,d}$ e $u_d$: variáveis de falta nos balanços de
+%     planejamento regional e nacional, respectivamente;
+
+%     \item $E_{r,d}$ e $E_d$: variáveis de sobra nos balanços de
+%     planejamento regional e nacional, respectivamente.
+% \end{itemize}
+
+% Os volumes de processamento são expressos em metros cúbicos de
+% petróleo. As variáveis de falta e sobra também utilizam essa base,
+% pois os volumes de gasolina dos balanços são convertidos em
+% equivalentes de petróleo pelo rendimento de planejamento.
+
+% O primeiro termo da função objetivo soma as faltas regionais e
+% nacional, atribuindo peso unitário a cada uma. Sua penalização
+% incentiva a redução dos volumes que o planejamento não consegue
+% cobrir. Os componentes regional e nacional correspondem a balanços
+% distintos: não são somados como uma medida física única do déficit
+% realizado.
+
+% O segundo termo penaliza as sobras, com peso $10^{-4}$. Essa
+% penalização desestimula a produção além dos alvos estabelecidos nos
+% balanços. Por unidade, a penalidade da falta é dez mil vezes maior
+% que a da sobra. Esses coeficientes representam preferências de
+% planejamento e não custos monetários.
+
+% O terceiro termo soma a fração do teto de processamento utilizada
+% por cada refinaria, também com peso $10^{-4}$. A divisão por
+% $C_{i,d}$ normaliza o processamento em relação ao teto de cada
+% instalação. Mantidos os mesmos custos de falta e sobra e respeitadas
+% as restrições, esse termo favorece soluções com menor soma das
+% frações de utilização. Como o custo marginal de processamento nesse
+% termo é $10^{-4}/C_{i,d}$, refinarias com teto maior recebem uma
+% penalidade menor por metro cúbico processado. A condição
+% $C_{i,d}>0$ evita a divisão por zero.
+
+% O operador $\min$ aplica-se à expressão inteira entre colchetes.
+% O solucionador calcula conjuntamente os valores das variáveis para
+% minimizar essa soma ponderada, respeitando as restrições do modelo.
+% Os pesos estabelecem uma preferência relativa entre os termos;
+% a formulação não realiza três otimizações sucessivas nem estabelece
+% uma prioridade lexicográfica estrita.
+
+% Por fim, as faltas e sobras dessa formulação pertencem ao
+% planejamento diário. Os indicadores realizados são calculados
+% posteriormente, considerando a produção obtida com os rendimentos
+% sorteados e a movimentação efetiva das remessas.
+
+% \subsection{Restrições do planejamento diário}
+% A função objetivo estabelece os critérios utilizados para avaliar as
+% soluções do planejamento diário. As restrições, por sua vez, delimitam os valores que as variáveis podem assumir e estabelecem os balanços que devem ser satisfeitos. O modelo considera os limites de
+% processamento das refinarias, os balanços regional e nacional e a
+% não negatividade das variáveis de falta e sobra.
+
+% Para cada refinaria disponível, o volume de petróleo a ser processado
+% deve respeitar um piso e um teto operacional:
+% \begin{equation}
+% \label{eq:limites-processamento-diario}
+% L_{i,d} \leq P_{i,d} \leq C_{i,d},
+% \qquad \text{para } i \in F_d.
+% \end{equation}
+
+% Na expressão \eqref{eq:limites-processamento-diario}, $L_{i,d}$
+% representa o piso de processamento da refinaria $i$ no dia $d$,
+% enquanto $C_{i,d}$ representa seu teto de processamento. Assim,
+% o solucionador determina $P_{i,d}$ dentro dos limites operacionais
+% calculados para aquela instalação naquele dia. Esses volumes são
+% expressos em metros cúbicos de petróleo, e as variáveis de
+% processamento são contínuas.
+
+% O balanço regional relaciona o processamento planejado às chegadas,
+% aos estoques e à demanda de cada região:
+% \begin{equation}
+% \label{eq:balanco-regional-planejamento}
+% \sum_{i \in F_{r,d}} P_{i,d}
+% + u_{r,d}
+% + \frac{A_{r,d} + S_{r,d}}{\bar{R}_d}
+% - E_{r,d}
+% =
+% \frac{D_{r,d}}{\bar{R}_d},
+% \qquad \text{para } r \in \mathcal{R}.
+% \end{equation}
+
+% Nessa expressão, $F_{r,d}$ é o conjunto de refinarias disponíveis
+% na região $r$ no dia $d$; $A_{r,d}$ é o volume de gasolina recebido
+% em remessas; $S_{r,d}$ é o estoque de gasolina disponível; e
+% $D_{r,d}$ é a demanda regional de gasolina. O parâmetro
+% $\bar{R}_d > 0$ representa o rendimento de planejamento, expresso
+% como volume de gasolina por unidade de volume de petróleo
+% processado. A divisão por esse rendimento converte os volumes de
+% gasolina em equivalentes de petróleo, mantendo a mesma base das
+% variáveis de processamento.
+
+% A igualdade \eqref{eq:balanco-regional-planejamento} exige que os
+% recursos considerados e os ajustes de falta e sobra fechem o
+% balanço de cada região. Quando esses recursos são insuficientes,
+% $u_{r,d}$ representa a parcela não coberta pelo planejamento.
+% Quando ultrapassam a demanda, $E_{r,d}$ representa a sobra.
+% Portanto, a igualdade não impõe o atendimento integral da demanda:
+% ela permite representar a insuficiência de recursos e penalizá-la
+% na função objetivo.
+
+% Além dos balanços regionais, o modelo estabelece um balanço nacional:
+% \begin{equation}
+% \label{eq:balanco-nacional-planejamento}
+% \sum_{i \in F_d} P_{i,d}
+% + u_d
+% + \frac{A_d}{\bar{R}_d}
+% - E_d
+% =
+% \frac{
+% \max\!\left(D_d + U_{d-1} + V_d - S_d,\ 0\right)
+% }{\bar{R}_d}.
+% \end{equation}
+
+% Na expressão \eqref{eq:balanco-nacional-planejamento}, $A_d$
+% representa o volume total de gasolina recebido em remessas;
+% $D_d$ representa a demanda nacional do dia; $U_{d-1}$ é o déficit
+% acumulado considerado pelo planejamento; $V_d$ é a reserva
+% planejada; e $S_d$ é o estoque nacional disponível. Esses parâmetros
+% são expressos em metros cúbicos de gasolina e convertidos em
+% equivalentes de petróleo pelo rendimento de planejamento.
+
+% O alvo nacional acrescenta à demanda diária o déficit acumulado e
+% a reserva planejada, descontando o estoque disponível. A operação
+% de máximo com zero impede que esse alvo líquido assuma um valor
+% negativo quando o estoque superar as necessidades consideradas.
+% As chegadas de remessas aparecem no lado esquerdo da igualdade
+% como recursos disponíveis para atender ao alvo.
+
+% Os balanços regional e nacional são satisfeitos simultaneamente.
+% O primeiro representa a distribuição regional dos recursos frente
+% às demandas locais, enquanto o segundo incorpora o alvo agregado
+% do país, incluindo a recuperação do déficit e a formação da reserva.
+% Consequentemente, suas variáveis de falta e sobra correspondem a
+% balanços distintos e não devem ser interpretadas como parcelas
+% independentes de um único volume físico realizado.
+
+% Por fim, as variáveis de falta e sobra devem ser não negativas:
+% \begin{equation}
+% \label{eq:nao-negatividade-planejamento}
+% \begin{aligned}
+% u_{r,d} &\geq 0,
+% & E_{r,d} &\geq 0,
+% && \text{para } r \in \mathcal{R},\\
+% u_d &\geq 0,
+% & E_d &\geq 0.
+% \end{aligned}
+% \end{equation}
+
+% Essas condições impedem que faltas ou sobras sejam representadas
+% por volumes negativos. O solucionador determina conjuntamente
+% os volumes de processamento e as variáveis de ajuste, buscando
+% minimizar a função objetivo e respeitando todas as restrições
+% apresentadas. Os resultados desse planejamento são posteriormente
+% utilizados na simulação, na qual a produção realizada depende dos
+% rendimentos sorteados e o recebimento das remessas depende da
+% dinâmica de transporte.
+
+% \section{Hipóteses e extrações de dados}
+
+% Neste projeto, extraímos dados direto da \ac{ANP} nela temos acesso a produção das refinarias, \ac{FUT}, rendimentos baseando quanto de Gasolina A cada refinaria produziu no ano de 2025, bem como as vendas de Gasolina C. A partir deste dado, e sabendo que em 2025 até julho a Gasolina C usava $27\%$ de etanol e a partir de agosto $30\%$, conseguimos derivar uma demanda em $m^3$ de Gasolina A que as refinarias precisam produzir e compara com o valor produzido em 2025 pelas 11 refinarias escolhidas.
+
+% Algumas hipóteses foram tomadas:
+% \begin{itemize}
+%     \item Refinarias paradas(rendimento zero) como \ac{REAM} e \ac{RPCC}, por ampla documentação histórica foram assumidas como interrompidas por decisão de mercado, a \ac{REAM} usa o rendimento nacional de $26,85\%$ diariamente, já a \ac{RPCC} tem os rendimentos zero substituidos pelo nacional enquanto os rendimentos positivos observados permanecem e são utilizados.
+%     \item Todas plantas ficam disponíveis o ano inteiro\footnote{Há não ser em cenários de teste específicos de parada, como será mencionado a frente.}
+%     \item Outras cargas não entram no cálculo de rendimento, a ANP não separa gasolina por matéria-prima, portanto isso mantém a coerência nas contas, e a gasolina realizada portanto é o petróleo vezes o rendimento.
+%     \item É possível, e amplamente utilizado, \ac{FUT} acima de $100\%$ mas o teto máximo nesse projeto ainda é $100\%$, assumindo uma visão "pessimista" e sem assumir ganhos que acontecem na vida real.
+%     \item O dia é a média do mês, a demanda então não varia dia a dia, podendo ter um dia de alta demanda e outro de baixa, os dias tem demandas iguais.
+%     \item Toda remessa é enviada por caminhão, no Brasil há extenso uso de dutos, que são mais eficientes que caminhões.
+%     \item A demanda é um dado externo, derivado das vendas observadas em 2025 e não um dado observável diretamente e divulgado.
+% \end{itemize}
+
+
+% Os principais indicadores extraídos da execução são descritos na tabela \ref{tab-dados-extraidos-simulacao} seguinte:
+% \begin{table}[htb]
+% \ABNTEXfontereduzida
+% \caption[Dados resultantes do experimento]{Dados resultantes do experimento.}
+% \label{tab-dados-extraidos-simulacao}
+% \begin{tabular}{p{4.6cm}|p{10.0cm}}
+% \hline
+% \textbf{Dado}& \textbf{Descrição}\\
+% \hline
+% Cobertura Nacional (\%) & \[
+% 100\times
+% \frac{\min(\text{demanda anual},\ \text{gasolina disponível})}
+% {\text{demanda anual}}
+% \] \\
+% \hline
+% Cobertura efetiva (\%) & 
+% \[
+% \begin{aligned}
+% \text{Demanda atendida da região} &= \min(\text{demanda regional},\ \text{oferta regional}) \\[1ex]
+% 100 \times &\frac{\sum_r\text{demanda atendida da região }r}{\text{demanda total do país}}
+% \end{aligned}
+% \] \\
+% \hline
+% IC $95\%$ da efetiva & \[
+% \bar{x}\pm t_{crítico}\times\frac{s}{10}
+% \]
+% Calculado com a distribuição t de Student, o intervalo estima a
+% \textbf{média verdadeira} dos resultados da simulação. Sob as hipóteses
+% do método, aproximadamente $95\%$ dos intervalos construídos em
+% repetidas baterias de 100 execuções conteriam essa média.\\
+
+% \hline
+% Deficit nacional ($Mm^{3}$) & Quantia que ficou faltando em milhões de metros cúbicos. \\
+
+% \hline
+% Produção ($Mm^{3}$) & Quantia que foi produzida por todas refinarias em milhões de metros cúbicos. \\
+
+% \hline
+% FUT (\%) & fator de utilização total médio nacional em \%, nesse caso a média nacional de todas 11 refinarias. \\
+
+% \hline
+% Perdas ($Mm^{3}$) & Quantia que foi perdida nos comboios falhos em milhões de metros cúbicos 
+
+% \end{tabular}
+% \legend{Fonte: Produzido pelos autores}
+% \end{table}
+
+% Além dos indicadores apresentados na
+% Tabela \ref{tab-dados-extraidos-simulacao}, a análise registra
+% os seguintes indicadores complementares:
+
+% \begin{itemize}
+%     \item \textbf{Cobertura efetiva por região:} parcela da demanda
+%     anual atendida no Norte, Nordeste, Sudeste e Sul, com o
+%     Centro-Oeste incorporado ao Sudeste no recorte do modelo;
+
+%     \item \textbf{Excedente anual:} volume da produção, descontadas
+%     as perdas no transporte, que ultrapassa a demanda anual nacional;
+
+%     \item \textbf{Chegadas de comboios:} volume total de gasolina
+%     recebido pelas refinarias de destino durante o ano;
+
+%     \item \textbf{Estoque no fim do ano:} volume de gasolina
+%     armazenado nas refinarias ao final de 31 de dezembro.
+% \end{itemize}
+
+% Esses indicadores complementam a interpretação dos resultados,
+% permitindo examinar a distribuição regional do atendimento,
+% os fluxos de transporte e os volumes remanescentes.
+
+
+
+% \section{Comparação entre o real e os testes}
+% A comparação entre o modelo planejado para a demanda e o histórico é feito com base em comparações dos cenários adversos, o cenário de referência e o próprio histórico considerado executado e com os dados oficiais de 2025 da ANP, a este cenário real que foi executado é denominado como \textbf{controle}.
+
+% Para cada um dos 9 cenários rodamos um conjunto de 100 rodadas, totalizando 900 execuções, isso no da margem suficiente para entender os desvios de cada variável e identificar se ainda sim o planejador é capaz de suprir a demanda e quanto dela é suprida.
+
+% Cada cenário resolve os 365 dias de 2025 com o mesmo modelo de planejamento, ficam fixos:
+% \begin{itemize}
+%     \item As 11 refinarias do catálogo.
+%     \item A divisão de demanda entre Norte, Nordeste, Sudeste e Sul, tirado de uma estimativa pelo censo de 2022 do IBGE, com Centro-Oeste sendo somado ao Sudeste.
+%     \item \ac{FUT} com piso de $94\%$ e teto de $100\%$\footnote{Exceto no cenário 9}
+%     \item O tempo que cada comboio leva para cada rota
+%     \item A taxa sorteada de falhas de entrega dos comboios para cada uma das rotas\footnote{Exceto no cenário 7}
+%     \item O rendimento sorteado\footnote{Exceto no cenário 1}
+% \end{itemize}
+
+ 
+% \section{Os cenários considerados}
+
+% Para testar a resiliência do modelo, foram implementados 8 cenários adversos e 1 cenário de referência onde simplesmente há a execução do planejador sem empecilhos extras para além da própria execução, este são como seguem.
+
+% \subsection{Cenário 1 - Rendimento Mínimo}
+
+% Neste cenário é considerado todas refinarias com $R_{i,d}$ mínimo para todas execuções, deste modo estamos rodando uma campanha no pior caso durante todo ano no que diz respeito a rendimento.
+
+% \subsection{Cenário 2 - Paradas Produtivas}
+
+% Simulamos aqui paradas produtivas de duas das 4 refinarias que mais refinaram gasolina A em 2025:
+
+% \begin{itemize}
+%     \item \ac{REPLAN}, 6,1 milhões de $m^3$
+%     \item \ac{REPAR}, 4,0 milhões de $m^3$
+%     \item \ac{REFMAT}, 3,4 milhões de $m^3$
+%     \item \ac{REVAP}, 2,9 milhões de $m^3$
+% \end{itemize}
+
+% Estas paradas duram 3 meses consecutivos.
+
+% \subsection{Cenário 3 - Referência}
+
+% Rodamos os 365 dias com as 11 plantas no ar, o rendimento e falha usam os sorteios comuns da execução. Os outros cenário atuam mudando variáveis em torno deste.
+
+% \subsection{Cenário 4 - Choque Demanda}
+
+% Igual a referência nas demais variáveis, porém a demanda é aumentada em $15\%$ ao ano.
+
+% \subsection{Cenário 5 - Demanda Mensal}
+
+% Suplemento do choque de demanda, neste caso a bateria sorteia valores entre $-1\%$ a $15\%$, o ajuste é válido para todos dias do mês e não se acumula de um mês para o outro.
+
+% \subsection{Cenário 6 - Manutenção Escalonada}
+
+% Cada execução sorteia uma ordem das 11 refinarias e tira uma a uma em cada mês, ou seja, durante o ano pelo menos 1 refinaria estará parada.\footnote{Como temos 11 refinarias e 12 meses, alguma refinaria por sorteamento fica ao menos 2 meses parada no ano, esses meses podem ser consecutivos}
+
+% \subsection{Cenário 7 - Falha Alta Remessa}
+
+% Ao invés dos valores utilizados em todos cenários em torno de $1\%-5\%$ de falha, neste a falha gira em torno de $41\%-100\%$ para cada rota.
+
+% \subsection{Cenário 8 - Rotas Bloqueadas}
+
+% O bloqueio mira as rotas que mais carregam gasolina. Numa execução da referência, só 28 das 66 rotas levam comboio, e seis delas levam cerca de $82\%$ do volume: \ac{REAM}–\ac{REPLAN}, \ac{REFMAT}–\ac{REPLAN}, \ac{REAM}–\ac{REPAR}, \ac{REFMAT}–\ac{REPAR}, \ac{REAM}–\ac{REFAP} e \ac{REFAP}–\ac{REFMAT}. Cada execução sorteia duas das seis rotas e as bloqueia por 2 meses consecutivos, as rotas ficam fechadas sempre nos dois sentidos.
+
+% \subsection{Cenário 9 - Mobilidade \ac{FUT}}
+
+% O \ac{FUT} vai aumentando de $2\%$ em $2\%$ a cada 10 execuções, na execução 1 o teto do \ac{FUT} é $80\%$ e na execução 100 $98\%$, quando o teto fica abaixo do piso de $94\%$ as plantas assumem que piso é igual ao teto.
+
+% \section{Coleta e tratamento dos resultados}
+
+% Ao fim da bateria de execuções, os resultados são registrados em
+% arquivos CSV e processados por um algoritmo de análise em Python.
+% São calculados médias, desvios padrão e intervalos de confiança de
+% $95\%$ das médias, utilizando a distribuição t de Student entre outros que serão explicados ao longo desta seção.
+
+% Cada cenário é comparado ao cenário de referência por meio do teste
+% t pareado, utilizando as diferenças entre execuções correspondentes.
+% Os valores p são ajustados pelo procedimento de Holm para desconsiderar, nas múltiplas comparações, falsas declarações de mudança significativa. Essa análise estima o tamanho das diferenças
+% e avalia a evidência contra a hipótese de diferença média igual a zero.
+
+% O foco deste trabalho é a \textbf{cobertura efetiva}, que mede a parcela
+% da demanda anual atendida considerando separadamente a disponibilidade
+% de gasolina em cada região. Esse indicador não garante atendimento
+% contínuo ao longo do ano, pois utiliza o balanço anual.
+
+% \subsection{t Student pareado}
+
+% Para entender a diferença entre cada cenário e a referência, usamos o t Student pareado, que consiste em selecionar pares de execuções entre um cenário a ser analisado e a referência, por exemplo ao comparamos a 1 execução do Cenário 1, rendimento mínimo, com a referência. Foi escolhida essa estratégia por conta dos valores aleatórios que são fixos entre os cenários em uma mesma execução, como o sorteio de rendimentos, sorteio de falhas de comboios e outros valores variáveis. Ou seja, na execução 1 o rendimento de uma refinaria $j$ na referência será igual ao rendimento na execução 1.
+
+% A hipótese postulada é a nula:
+% \[
+% H_0:\Delta=0
+% \]
+
+% E a alternativa é a bilateral:
+% \[
+% H_1:\Delta\neq0
+% \]
+
+% Com os valores de $H_0:\Delta=\mu_{\text{cenário}}-\mu_{\text{referência}}=0$ nós podemos saber se existe ou não evidência para rejeitar ou não a hipótese de médias reais iguais. Na alternativa por outro lado, assumimos que há diferença média verdadeira diferente de zero, para mais ou para menos.
+
+% \[
+% t_{\text{calculado}}
+% =
+% \frac{\bar d-0}{s_d/\sqrt n}
+% \]
+
+% O $t_{\text{calculado}}$ então é o cálculo da média das diferenças pareadas $d$ sobre o desvio padrão $s_d$ vezes a raiz do número de execuções $n$, no nosso caso $n = 100$ para todos cenários exceto no cenário de 9, mobilidade de FUT, neste caso cada variação no intervalo de $80\%-98\%$ tem somente 10 execuções portanto $n = 10$, o valor de $t_{\text{calculado}}$ é dado em erros padrão.
+
+% Outro valor importante que calculamos é o $t_{\text{crítico}}$, $ \int_{-a}^{a} f(u)\,du=0,95 $, portanto é um valor que muda com base no no grau de liberdade do teste, para os testes de 10 execuções, 9 graus de liberdade, nós vamos ter $t_{\text{crítico}}\approx2,262$ e para 100, 99 graus de liberdade $t_{\text{crítico}}\approx1,984$. É com este valor que podemos inferir um intervalo para cada resultado simulado e determinar entre quais valores médios a \textbf{cobertura efetiva} está com uma confiança de $95\%$.
+
+% \subsection{Valor $p$ bruto}
+
+% Com o resultados prévios, podemos retirar o valor $p$ que é expresso por:
+% \[
+% p=2P(T\geq|t_{\text{calculado}}|)
+% \]
+
+% Este cálculo supõe como verdadeira a hipótese que as médias verdadeiras tem diferença zero, e nos devolve a probabilidade de obter uma estatística de teste tão extrema quanto a observada ou mais extrema dado novos testes e mantida e suposição, e diz respeito a somente uma comparação, nós fazemos mais de uma apesar do foco do trabalho ser a \textbf{cobertura efetiva}. Por isso o chamamos de $p \text{ Bruto}$.
+
+% \subsection{Valor $p \text{ Holm}$}
+
+% No caso deste trabalho, nós estamos comparando $17$ condições e $13$ indicadores, totalizando $221$ comparações planejadas. Aplicamos a essa família de $221$ comparações um limite para controlar, mantendo em $5\%$, a probabilidade de declarar ao menos uma diferença falsa entre essas $221$ comparações. Para todas marcações que tenham $p_{holm} < 0,05$ rejeitamos a $H_0$ e marcamos com asterisco, mostrando evidência que há diferença entre o cenário e a referência para aquela variável.
+
+% \subsection{Intervalo de confiança $95\%$ da média}
+
+% Nos ajuda a entender para cada cenário $j$ e cada indicador $i$, em qual intervalo, com uma confiança de $95\%$ os valores da média daquele indicador. Quanto menos amplo for o intervalo, mais preciso são nossas simulações.
+
+% Ele é calculado da seguinte forma:
+% \[
+% IC_{95\%}(i)
+% =
+% \bar{x}\pm t_{\text{crítico}}\frac{s}{\sqrt n}
+% \]
+
+% Aqui $i$ é um dos 13 indicadores.
+
+% \subsection{Intervalo de confiança $95\%$ da média das diferenças}
+
+% Este é um dos dados fundamentais e principais alvos das analises, é o intervalo onde cada cenário simulado nos informa o quão perto ficamos em termos de cada indicador frente ao mesmo na referência.
+
+% Como no intervalo de confiança da média de cada indicador o cálculo é o mesmo:
+% \[
+% IC_{95\%}(\Delta)
+% =
+% \bar{d}\pm t_{\text{crítico}}\frac{s_d}{\sqrt n}
+% \]
+
+% Onde cada $\Delta$ é uma diferença para cada um dos indicadores $i$, e com ela podemos avaliar a incerteza de cada uma dessas estimativas de cada cenário frente a referência.
+
+% \subsection{Desvio padrão}
+
+% O desvio padrão amostral descreve a dispersão dos resultados de um
+% indicador entre as execuções de uma mesma condição simulada.
+% Quanto maior seu valor, maior a variação dos resultados em torno
+% da média observada.
+
+% \[
+% s =
+% \sqrt{\frac{\sum_{j=1}^{n}(x_j-\bar{x})^2}{n-1}}
+% \]
+
+% Aqui, $x_j$ é o resultado da execução $j$, $\bar{x}$ é a média
+% observada e $n$ é a quantidade de execuções.
+
+% \subsection{Erro padrão}
+
+% O erro padrão estima a variabilidade da média que obteríamos ao
+% repetir baterias de execuções da mesma condição simulada.
+% Sob independência entre as execuções, é calculado por:
+
+% \[
+% EP(\bar{x})=\frac{s}{\sqrt{n}}
+% \]
+
+% Quanto menor o erro padrão, maior a precisão da estimativa da média.
+% Enquanto o desvio padrão descreve a dispersão dos resultados
+% individuais, o erro padrão descreve a incerteza da média estimada.
+
+% \section{O que cada resultado estudado nos mostra}
+
+% Na tabela \ref{tab-elementos-analise-estatistica}, temos um compilado dos resultados discutidos e explicados na seção de coleta e extração dos dados, e o que cada um deles significa para este trabalho.
+% \begin{table}[htb]
+% \ABNTEXfontereduzida
+% \caption[Elementos da análise estatística]{Elementos da análise estatística e suas funções no estudo.}
+% \label{tab-elementos-analise-estatistica}
+% \begin{tabular}{p{4.6cm}|p{10.0cm}}
+% \textbf{Elemento} & \textbf{Descrição}\\
+% \hline
+
+% Média de cobertura &
+% Indica quanto da demanda um cenário atende, em média, nas execuções realizadas.\\
+% \hline
+
+% Desvio padrão &
+% Descreve a dispersão dos resultados das execuções em relação à média.\\
+% \hline
+
+% Erro padrão &
+% Estima a incerteza da média calculada. Quanto menor o erro padrão, maior a precisão da estimativa.\\
+% \hline
+
+% Distribuição t de Student &
+% Distribuição de referência utilizada para construir os intervalos de confiança e calcular os valores p dos testes, sob as hipóteses do método.\\
+% \hline
+
+% $t_{\text{crítico}}$ &
+% Multiplicador determinado pelo nível de confiança e pelos graus de liberdade. É utilizado na construção dos intervalos de confiança e como limite em decisões estatísticas individuais.\\
+% \hline
+
+% IC de $95\%$ da média &
+% Expressa a incerteza da estimativa da cobertura média de cada condição simulada. Refere-se à média, não aos resultados de execuções individuais.\\
+% \hline
+
+% IC de $95\%$ da diferença &
+% Expressa a incerteza da diferença média entre o cenário e a referência,
+% calculada a partir das diferenças entre execuções correspondentes.
+% Permite estimar o tamanho do efeito do cenário e a precisão dessa
+% estimativa.\\
+% \hline
+
+% Diferença média pareada &
+% Estima o efeito de um cenário sobre um indicador, calculando a média das diferenças entre execuções correspondentes do cenário e da referência.\\
+% \hline
+
+% $t_{\text{calculado}}$ &
+% Expressa a distância da diferença média observada até zero, em unidades de erro padrão da diferença.\\
+% \hline
+
+% Valor $p \text{ Bruto}$ &
+% Probabilidade, sob a hipótese de diferença média zero e as condições do teste, de obter uma estatística tão extrema quanto a observada ou mais extrema. Considera cada comparação individualmente.\\
+% \hline
+
+% Valor $p \text{ Holm}$ &
+% Ajusta os valores p para controlar a probabilidade de uma ou mais falsas rejeições na família de comparações, sob a validade dos testes individuais.\\
+% \hline
+
+% Comparação com o Histórico 2025 &
+% Contextualiza a produção e a cobertura simuladas frente à produção nacional observada nas refinarias consideradas, utilizando o recorte e as simplificações do trabalho.\\
+
+% \end{tabular}
+% \legend{Fonte: Produzido pelos autores}
+% \end{table}
+
+% 
+
+\chapter{Metodologia}
+
+A metodologia deste trabalho combina otimização e simulação para
+avaliar em que medida o planejamento da produção pode aproximar a
+oferta nacional de gasolina A da demanda observada em 2025. O método
+se organiza em quatro etapas. Na primeira, dados públicos da \ac{ANP}
+sobre produção, rendimentos e fator de utilização de 11 refinarias,
+bem como sobre as vendas de gasolina C, são tratados para estimar a
+demanda de gasolina A e caracterizar a capacidade do parque de refino.
+
+Na segunda, um modelo de Programação Linear resolvido a cada dia do
+ano determina quanto petróleo cada refinaria deve processar,
+minimizando as faltas nos balanços regional e nacional, sujeito aos
+limites operacionais das instalações. 
+
+Na terceira, a execução desse
+planejamento é simulada ao longo dos 365 dias de 2025, com rendimentos
+e falhas de transporte sorteados, em um cenário de referência e em
+oito cenários adversos, cada um repetido 100 vezes. 
+
+Na quarta, os indicadores resultantes, com destaque para a cobertura efetiva da 
+demanda, são comparados ao cenário de referência por meio de testes t
+pareados com correção de Holm para múltiplas comparações, e
+contextualizados frente à produção efetivamente registrada em 2025.
+As seções seguintes detalham cada uma dessas etapas.
+
+\section{Função objetivo do planejamento diário}
+
+O planejamento diário determina o volume de petróleo que cada refinaria
+deve processar, considerando a demanda, os estoques, as chegadas de
+remessas, a reserva planejada e os limites operacionais. Para isso,
+utiliza-se uma função objetivo de minimização que combina penalidades
+associadas à falta, à sobra e à utilização da capacidade de
+processamento.
+
+Seja $\mathcal{R}$ o conjunto de regiões e $F_d$ o conjunto de
+refinarias disponíveis no dia $d$. A função objetivo é definida por:
+
+\begin{equation}
+\label{eq:daily-objective-function}
+\begin{split}
+\min_{P,u,E}\quad
+& \sum_{r \in \mathcal{R}} u_{r,d} + u_d
+  + 10^{-4}\Bigl(\sum_{r \in \mathcal{R}} E_{r,d} + E_d\Bigr)\\
+& + 10^{-4}\sum_{\substack{i \in F_d \\ C_{i,d} > 0}}
+  \frac{P_{i,d}}{C_{i,d}}.
+\end{split}
+\end{equation}
+
+Na expressão \eqref{eq:daily-objective-function}, o índice $r$
+representa uma região, $i$ representa uma refinaria e $d$ representa
+o dia de planejamento. As variáveis e os parâmetros utilizados são:
+
+\begin{itemize}
+    \item $P_{i,d}$: volume de petróleo a ser processado pela refinaria
+    $i$ no dia $d$ (variável de decisão);
+
+    \item $C_{i,d}$: teto de processamento de petróleo da refinaria
+    $i$ no dia $d$ (parâmetro);
+
+    \item $u_{r,d}$ e $u_d$: variáveis de falta nos balanços de
+    planejamento regional e nacional, respectivamente;
+
+    \item $E_{r,d}$ e $E_d$: variáveis de sobra nos balanços de
+    planejamento regional e nacional, respectivamente.
+\end{itemize}
+
+Os volumes de processamento são expressos em metros cúbicos de
+petróleo. As variáveis de falta e sobra utilizam a mesma base, pois
+os volumes de gasolina dos balanços são convertidos em equivalentes
+de petróleo pelo rendimento de planejamento, definido adiante.
+
+O primeiro termo da função objetivo soma as faltas regionais e a
+nacional, com peso unitário. Sua penalização incentiva a redução dos
+volumes que o planejamento não consegue cobrir. Os componentes
+regional e nacional correspondem a balanços distintos e, portanto,
+sua soma não representa uma medida física única do déficit.
+
+O segundo termo penaliza as sobras com peso $10^{-4}$, desestimulando
+a produção além dos alvos estabelecidos nos balanços. Por unidade, a
+penalidade da falta é dez mil vezes maior que a da sobra. Esses
+coeficientes expressam preferências de planejamento, e não custos
+monetários.
+
+O terceiro termo soma a fração do teto de processamento utilizada por
+cada refinaria, também com peso $10^{-4}$. A divisão por $C_{i,d}$
+normaliza o processamento em relação ao teto de cada instalação.
+Mantidos os mesmos valores de falta e sobra e respeitadas as
+restrições, esse termo favorece soluções com menor soma das frações
+de utilização. Como o custo marginal de processamento nesse termo é
+$10^{-4}/C_{i,d}$, refinarias com teto maior recebem penalidade menor
+por metro cúbico processado. A condição $C_{i,d}>0$ evita a divisão
+por zero.
+
+O solucionador determina conjuntamente os valores das variáveis que
+minimizam essa soma ponderada, respeitando as restrições do modelo.
+Os pesos estabelecem uma preferência relativa entre os termos: a
+formulação não realiza otimizações sucessivas nem impõe uma
+prioridade lexicográfica estrita.
+
+% COMPLETAR: informar o solucionador e a biblioteca utilizados
+% (por exemplo, HiGHS via SciPy, PuLP + CBC), com versão.
+
+As faltas e sobras dessa formulação referem-se ao planejamento
+diário. Os indicadores realizados são calculados posteriormente, na
+simulação, a partir da produção obtida com os rendimentos sorteados
+e da movimentação efetiva das remessas
+(Seção~\ref{sec:hipoteses-dados}).
+
+\subsection{Restrições do planejamento diário}
+
+Enquanto a função objetivo define o critério de avaliação das
+soluções, as restrições delimitam os valores que as variáveis podem
+assumir e estabelecem os balanços que devem ser satisfeitos. O modelo
+considera os limites de processamento das refinarias, os balanços
+regional e nacional e a não negatividade das variáveis de falta e
+sobra.
+
+Para cada refinaria disponível, o volume de petróleo processado deve
+respeitar um piso e um teto operacional:
+\begin{equation}
+\label{eq:limites-processamento-diario}
+L_{i,d} \leq P_{i,d} \leq C_{i,d},
+\qquad \forall\, i \in F_d.
+\end{equation}
+
+Na expressão \eqref{eq:limites-processamento-diario}, $L_{i,d}$ e
+$C_{i,d}$ são, respectivamente, o piso e o teto de processamento da
+refinaria $i$ no dia $d$. As variáveis de processamento são
+contínuas e expressas em metros cúbicos de petróleo.
+
+% COMPLETAR: explicitar como L e C são obtidos a partir do FUT,
+% por exemplo: L_{i,d} = 0,94 K_i e C_{i,d} = 1,00 K_i, em que K_i
+% é a carga de referência diária da refinaria i.
+
+O balanço regional relaciona o processamento planejado às chegadas,
+aos estoques e à demanda de cada região:
+\begin{equation}
+\label{eq:balanco-regional-planejamento}
+\sum_{i \in F_{r,d}} P_{i,d}
++ u_{r,d}
++ \frac{A_{r,d} + S_{r,d}}{\bar{R}_d}
+- E_{r,d}
+=
+\frac{D_{r,d}}{\bar{R}_d},
+\qquad \forall\, r \in \mathcal{R}.
+\end{equation}
+
+Nessa expressão, $F_{r,d}$ é o conjunto de refinarias disponíveis na
+região $r$ no dia $d$; $A_{r,d}$ é o volume de gasolina recebido em
+remessas; $S_{r,d}$ é o estoque de gasolina disponível; e $D_{r,d}$ é
+a demanda regional de gasolina. O parâmetro $\bar{R}_d > 0$ é o
+rendimento de planejamento, expresso como volume de gasolina por
+unidade de volume de petróleo processado. A divisão por esse
+rendimento converte os volumes de gasolina em equivalentes de
+petróleo, na mesma base das variáveis de processamento.
+
+O rendimento de planejamento $\bar{R}_d$ é nacional e comum a todas
+as regiões no dia $d$. No primeiro dia, adota-se a média dos rendimentos
+nacionais mensais de 2025, de aproximadamente $26{,}85\%$. A partir do
+segundo dia, o rendimento de planejamento é calculado pela razão entre
+o volume de gasolina A produzido e o volume de petróleo processado,
+ambos acumulados na simulação até o dia $d-1$.
+
+A igualdade \eqref{eq:balanco-regional-planejamento} exige que os
+recursos considerados e os ajustes de falta e sobra fechem o balanço
+de cada região. Quando os recursos são insuficientes, $u_{r,d}$
+representa a parcela não coberta pelo planejamento; quando
+ultrapassam a demanda, $E_{r,d}$ representa a sobra. A igualdade,
+portanto, não impõe o atendimento integral da demanda: ela permite
+representar a insuficiência de recursos e penalizá-la na função
+objetivo.
+
+Além dos balanços regionais, o modelo estabelece um balanço nacional:
+\begin{equation}
+\label{eq:balanco-nacional-planejamento}
+\sum_{i \in F_d} P_{i,d}
++ u_d
++ \frac{A_d}{\bar{R}_d}
+- E_d
+=
+\frac{\max\!\left(D_d + U_{d-1} + V_d - S_d,\ 0\right)}{\bar{R}_d}.
+\end{equation}
+
+Na expressão \eqref{eq:balanco-nacional-planejamento}, $A_d$ é o
+volume total de gasolina recebido em remessas; $D_d$ é a demanda
+nacional do dia; $U_{d-1}$ é o déficit acumulado até o dia anterior;
+$V_d$ é a reserva planejada; e $S_d$ é o estoque nacional disponível.
+Esses parâmetros são expressos em metros cúbicos de gasolina e
+convertidos em equivalentes de petróleo pelo rendimento de
+planejamento.
+
+O alvo nacional acrescenta à demanda diária o déficit acumulado e a
+reserva planejada, descontando o estoque disponível. A operação de
+máximo com zero impede que esse alvo assuma valor negativo quando o
+estoque supera as necessidades consideradas. Como todos os termos do
+lado direito são conhecidos antes da resolução de cada dia, o alvo é
+um parâmetro, e o modelo permanece linear. As chegadas de remessas
+aparecem no lado esquerdo da igualdade como recursos disponíveis para
+atender ao alvo.
+
+% COMPLETAR: como V_d é definida (fração da demanda? dias de
+% cobertura?) e como U_d e S_d são atualizados de um dia para o
+% outro na simulação.
+
+Os balanços regional e nacional são satisfeitos simultaneamente. O
+primeiro representa a distribuição dos recursos frente às demandas
+locais; o segundo incorpora o alvo agregado do país, incluindo a
+recuperação do déficit e a formação da reserva. Por isso, suas
+variáveis de falta e sobra não devem ser interpretadas como parcelas
+de um único volume físico.
+
+Por fim, as variáveis de falta e sobra são não negativas:
+\begin{equation}
+\label{eq:nao-negatividade-planejamento}
+\begin{aligned}
+u_{r,d} &\geq 0, & E_{r,d} &\geq 0, && \forall\, r \in \mathcal{R},\\
+u_d &\geq 0, & E_d &\geq 0.
+\end{aligned}
+\end{equation}
+
+O solucionador determina conjuntamente os volumes de processamento e
+as variáveis de ajuste que minimizam a função objetivo, respeitando
+todas as restrições. Os resultados do planejamento alimentam a
+simulação, na qual a produção realizada depende dos rendimentos
+sorteados e o recebimento das remessas depende da dinâmica de
+transporte.
+
+\section{Distribuição de gasolina entre refinarias}
+
+A distribuição é decidida por uma regra de despacho aplicada após o
+planejamento e o crédito da produção realizada e das remessas
+recebidas no dia. Para cada região com refinarias em operação, compara-se
+a produção realizada com a demanda diária. Quando há déficit de
+produção, o volume faltante é repartido entre as refinarias da região
+em proporção às suas capacidades de processamento. Uma região cuja
+produção cobre a demanda pode enviar o excedente de estoque, calculado
+descontando as chegadas do dia e a demanda regional. Esse volume é
+repartido entre as refinarias de origem em proporção aos seus estoques.
+A regra ordena os excedentes e as necessidades por volume decrescente e
+aloca, a cada associação, o menor dos dois volumes ainda disponíveis.
+Se a rota para o destino selecionado estiver bloqueada ou suspensa,
+são tentados outros destinos da lista de necessidades. Os pares
+elegíveis são descritos na Tabela~\ref{tab-rotas-potenciais}.
+
+O volume alocado é dividido em comboios com carga nominal de
+$30\,\mathrm{m^3}$. Esse valor foi adotado como capacidade representativa
+a partir de uma consulta a especificações comerciais de equipamentos
+para transporte rodoviário de combustíveis. A ficha técnica da Facchini,
+por exemplo, apresenta um semirreboque-tanque para gasolina com
+capacidade nominal de 30 mil litros \cite{facchini-tanque}.
+Uma sobra de pelo menos $20\,\mathrm{m^3}$ pode formar um comboio
+adicional, e volumes inferiores a esse mínimo ficam no estoque de
+origem. As distâncias de viagem foram obtidas com o roteador OSRM
+(\emph{Open Source Routing Machine}), com perfil rodoviário sobre
+dados do OpenStreetMap, e adotadas nos dois sentidos de cada rota.
+O tempo de trânsito é calculado assumindo velocidade constante de
+$60\,\mathrm{km/h}$, sem paradas. Para uma distância $D$ em quilômetros,
+o prazo é $\max\{1,\left\lceil \frac{D}{60 \cdot 24} \right\rceil\}$ dias, contado a
+partir do despacho.
+
+A faixa usual de $1\%$ a $5\%$ de probabilidade de perda por remessa
+foi definida arbitrariamente como hipótese de simulação. As bases
+consultadas não informam quantas viagens com combustível terminaram em
+perda de carga nem o total de viagens desse tipo. Como referência de
+ordem de grandeza, utilizou-se o CSV \texttt{acidentes2025.csv}, da
+base de acidentes de 2025 agrupados por pessoa da Polícia Rodoviária
+Federal \cite{prf-sinistros2025}. Foram selecionados os registros de
+2025 com \texttt{tipo\_veiculo} igual a “Caminhão” ou “Caminhão-trator”.
+A contagem dos identificadores distintos no campo \texttt{id}
+resultou em 18\,587 sinistros em rodovias federais. Em dezembro
+daquele ano, a frota nacional
+registrada nessas duas categorias era de 4\,211\,061 veículos
+\cite{senatran-frota2025}. A divisão dessas contagens resulta em cerca
+de 0,44 sinistro registrado por 100 veículos. A faixa adotada é
+numericamente superior a essa razão descritiva, que compara ocorrências
+nas rodovias federais à frota nacional e não mede a probabilidade de
+perda por viagem. Estimar essa probabilidade exigiria dados específicos
+sobre viagens e perdas no transporte de combustíveis.
+
+A cada execução, atribui-se a cada par elegível uma taxa de falha
+inteira sorteada uniformemente entre $1\%$ e $5\%$, ou entre $41\%$ e
+$100\%$ no cenário de falhas elevadas. A taxa é a mesma nos dois
+sentidos e permanece fixa ao longo da execução. No despacho de cada
+comboio, sorteia-se um inteiro de 1 a 100. Se o valor for menor ou
+igual à taxa da rota, a carga é perdida integralmente. O volume sai
+do estoque de origem no despacho e, em caso de perda, o destino
+nunca o recebe. Após três perdas consecutivas no mesmo sentido, a
+rota fica suspensa nesse sentido até dez dias após o último despacho
+com perda.
+
+\section{Dados e hipóteses}
+\label{sec:hipoteses-dados}
+
+Os dados utilizados foram obtidos da \ac{ANP} \cite{anp2026}: produção
+de gasolina A por refinaria, \ac{FUT} e rendimentos, todos referentes
+a 2025, além das vendas de gasolina C. Como a gasolina C continha
+$27\%$ de etanol anidro até julho de 2025 e $30\%$ a partir de agosto,
+a demanda de gasolina A foi obtida descontando-se essa fração das
+vendas mensais de gasolina C. Essa demanda é comparada à produção
+observada em 2025 nas 11 refinarias consideradas.
+
+% COMPLETAR: tabela com as 11 refinarias (sigla, operadora, região,
+% carga de referência e produção de gasolina A em 2025).
+
+O modelo adota as seguintes hipóteses:
+\begin{itemize}
+    \item \textbf{Operação das refinarias com produção interrompida.}
+    A \ac{REAM} e a \ac{RPCC} registraram rendimento nulo de gasolina
+    em parte de 2025. Como o objetivo do trabalho é avaliar o
+    potencial da capacidade instalada sob planejamento, considera-se
+    que essas refinarias operam normalmente. A \ac{REAM} utiliza o
+    rendimento nacional de $26{,}85\%$ em todos os dias; na \ac{RPCC},
+    os dias com rendimento nulo recebem o rendimento nacional, e os
+    rendimentos positivos observados são mantidos.
+
+    \item \textbf{Disponibilidade.} Todas as refinarias permanecem
+    disponíveis durante o ano inteiro, exceto nos cenários que
+    simulam paradas (Seção~\ref{sec:cenarios}).
+
+    \item \textbf{Cargas processadas.} Apenas o petróleo entra no
+    cálculo de rendimento, pois a \ac{ANP} não discrimina a produção
+    de gasolina por matéria-prima. A gasolina produzida pela refinaria
+    $i$ no dia $d$ é, portanto, $G_{i,d} = R_{i,d}\,P_{i,d}$, em que
+    $R_{i,d}$ é o rendimento sorteado.
+
+    \item \textbf{Teto de utilização.} Embora o \ac{FUT} possa superar
+    $100\%$ na prática, o teto adotado é $100\%$, o que torna os
+    resultados conservadores.
+
+    \item \textbf{Demanda diária.} A demanda de cada dia é a média
+    diária do respectivo mês; não há variação entre dias de um mesmo
+    mês.
+
+    \item \textbf{Transporte.} Todas as remessas são feitas por
+    caminhão. No Brasil, há uso extenso de dutos e cabotagem, mais
+    eficientes que o modal rodoviário; a hipótese é, portanto,
+    conservadora.
+
+    \item \textbf{Demanda como dado externo.} A demanda de gasolina A
+    não é divulgada diretamente; ela é derivada das vendas de
+    gasolina C observadas em 2025.
+\end{itemize}
+
+% VERIFICAR: transporte rodoviário a partir de Manaus. A REAM não
+% tem ligação rodoviária regular com o restante do país (o
+% abastecimento é fluvial). Rotas como REAM–REPLAN por caminhão
+% precisam de justificativa ou de outro modal no modelo.
+
+% COMPLETAR: distribuições usadas nos sorteios (rendimento: de onde
+% vêm os limites? uniforme? empírica mensal?; falhas: uniforme entre
+% 1% e 5%?).
+
+\section{Indicadores}
+
+Os principais indicadores obtidos em cada execução estão descritos na
+Tabela~\ref{tab-dados-extraidos-simulacao}.
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Indicadores obtidos em cada execução]{Indicadores obtidos em cada execução.}
+\label{tab-dados-extraidos-simulacao}
+\begin{tabular}{p{4.6cm}|p{10.0cm}}
+\hline
+\textbf{Indicador} & \textbf{Descrição}\\
+\hline
+Cobertura nacional (\%) &
+\[
+100\times
+\frac{\min(\text{demanda anual},\ \text{gasolina disponível})}
+{\text{demanda anual}}
+\]\\
+\hline
+Cobertura efetiva (\%) &
+\[
+100\times
+\frac{\sum_{r}\min(\text{demanda}_r,\ \text{oferta}_r)}
+{\text{demanda nacional}}
+\]
+em que $\text{demanda}_r$ e $\text{oferta}_r$ são os totais anuais
+da região $r$.\\
+\hline
+Déficit nacional ($10^6\,\mathrm{m^3}$) &
+Volume de demanda não atendido no ano.\\
+\hline
+Produção ($10^6\,\mathrm{m^3}$) &
+Volume total de gasolina A produzido pelas refinarias no ano.\\
+\hline
+\ac{FUT} (\%) &
+Fator de utilização total médio das 11 refinarias.\\
+\hline
+Perdas ($10^6\,\mathrm{m^3}$) &
+Volume perdido em comboios com falha de entrega.\\
+\hline
+\end{tabular}
+\legend{Fonte: Elaborado pelo autor.}
+\end{table}
+
+% VERIFICAR: definir "gasolina disponível" e "oferta regional"
+% (produção - perdas + saldo de remessas + estoque inicial?).
+
+Além desses, são registrados os seguintes indicadores complementares:
+\begin{itemize}
+    \item \textbf{Cobertura efetiva por região:} parcela da demanda
+    anual atendida no Norte, no Nordeste, no Sudeste e no Sul, com o
+    Centro-Oeste incorporado ao Sudeste;
+    \item \textbf{Excedente anual:} volume produzido, descontadas as
+    perdas no transporte, que ultrapassa a demanda anual nacional;
+    \item \textbf{Chegadas de comboios:} volume total de gasolina
+    recebido pelas refinarias de destino no ano;
+    \item \textbf{Estoque no fim do ano:} volume de gasolina armazenado
+    nas refinarias ao final de 31 de dezembro.
+\end{itemize}
+
+Ao todo, são 13 indicadores: os seis da
+Tabela~\ref{tab-dados-extraidos-simulacao}, as quatro coberturas
+regionais e os três volumes acima. Os indicadores complementares
+permitem examinar a distribuição regional do atendimento, os fluxos
+de transporte e os volumes remanescentes.
+
+O foco do trabalho é a \textbf{cobertura efetiva}, que mede a parcela
+da demanda anual atendida considerando separadamente a
+disponibilidade de gasolina em cada região. Por ser calculada sobre o
+balanço anual, ela não garante atendimento contínuo ao longo do ano.
+
+\section{Desenho experimental}
+
+Os resultados simulados são comparados entre si e com o histórico de
+2025, denominado \textbf{controle}, que corresponde à produção
+efetivamente registrada pela \ac{ANP} nas refinarias consideradas.
+
+Cada cenário é executado 100 vezes, totalizando 900 execuções. Cada
+execução resolve os 365 dias de 2025 com o mesmo modelo de
+planejamento. Entre os cenários, permanecem fixos:
+\begin{itemize}
+    \item as 11 refinarias consideradas;
+    \item a divisão da demanda entre Norte, Nordeste, Sudeste e Sul,
+    estimada a partir do Censo Demográfico de 2022 do IBGE, com o
+    Centro-Oeste somado ao Sudeste;
+    \item o \ac{FUT} com piso de $94\%$ e teto de $100\%$, exceto no
+    Cenário~9;
+    \item o tempo de viagem dos comboios em cada rota;
+    \item a taxa de falha de entrega sorteada para cada rota, exceto
+    no Cenário~7;
+    \item os rendimentos sorteados, exceto no Cenário~1.
+\end{itemize}
+
+Os valores aleatórios de uma mesma execução são reutilizados em todos
+os cenários: a execução $k$ do Cenário~1 usa as mesmas taxas de falha
+sorteadas na execução $k$ da referência, e assim por diante. Essa
+técnica, conhecida como \emph{números aleatórios comuns}
+\cite{law2015}, faz com que as diferenças entre cenários reflitam as
+alterações impostas, e não variações de sorteio, e é o que justifica
+a comparação pareada descrita na Seção~\ref{sec:tratamento}.
+
+% VERIFICAR: a divisão regional da demanda por população é uma
+% aproximação; o Anuário da ANP traz vendas de gasolina C por região
+% e UF, que dariam uma divisão mais fiel.
+
+\section{Cenários}
+\label{sec:cenarios}
+
+Para avaliar a resiliência do planejamento, foram definidos um
+cenário de referência e oito cenários adversos.
+
+% Sugestão: numerar a referência como Cenário 0 ou 1. Mantive a
+% numeração original para não desalinhar com as tabelas de resultados.
+
+\subsection{Cenário 1 -- Rendimento mínimo}
+
+Todas as refinarias operam com o rendimento mínimo $R_{i,d}$ em todas
+as execuções, representando o pior caso de rendimento ao longo de
+todo o ano.
+
+% VERIFICAR: "mínimo" de quê? Mínimo mensal observado em 2025 por
+% refinaria, ou limite inferior da distribuição de sorteio?
+
+\subsection{Cenário 2 -- Paradas produtivas}
+
+Simulam-se paradas de três meses consecutivos em duas das quatro
+refinarias com maior produção de gasolina A em 2025:
+\begin{itemize}
+    \item \ac{REPLAN}: $6{,}1\times10^6\,\mathrm{m^3}$;
+    \item \ac{REPAR}: $4{,}0\times10^6\,\mathrm{m^3}$;
+    \item \ac{REFMAT}: $3{,}4\times10^6\,\mathrm{m^3}$;
+    \item \ac{REVAP}: $2{,}9\times10^6\,\mathrm{m^3}$.
+\end{itemize}
+
+% VERIFICAR: como as duas refinarias e o mês de início são
+% escolhidos (sorteados a cada execução? fixos?). As paradas são
+% simultâneas?
+
+\subsection{Cenário 3 -- Referência}
+
+As 11 refinarias operam durante os 365 dias, com os sorteios comuns
+de rendimento e de falhas. Os demais cenários alteram variáveis a
+partir deste.
+
+\subsection{Cenário 4 -- Choque de demanda}
+
+Idêntico à referência, exceto pela demanda, acrescida de $15\%$ em
+todos os dias do ano.
+
+\subsection{Cenário 5 -- Demanda mensal variável}
+
+Variação do choque de demanda: para cada mês, sorteia-se um ajuste
+entre $-1\%$ e $+15\%$, aplicado a todos os dias do mês. Os ajustes
+não se acumulam de um mês para o outro.
+
+% VERIFICAR: distribuição do sorteio (uniforme?).
+
+\subsection{Cenário 6 -- Manutenção escalonada}
+
+Cada execução sorteia uma ordem das 11 refinarias, e cada uma fica
+parada durante um mês, na ordem sorteada. Assim, em todos os meses há
+exatamente uma refinaria parada. Como o ano tem 12 meses, uma das
+refinarias, também sorteada, para duas vezes, e esses meses podem ser
+consecutivos.
+
+\subsection{Cenário 7 -- Alta falha de remessa}
+
+As taxas de falha de entrega, que nos demais cenários ficam entre
+$1\%$ e $5\%$ por rota, são elevadas para valores entre $41\%$ e
+$100\%$.
+
+% VERIFICAR: distribuição do sorteio. Rotas com 100% de falha
+% equivalem a rotas bloqueadas durante todo o ano.
+
+\subsection{Cenário 8 -- Rotas bloqueadas}
+
+O bloqueio atinge as rotas de maior volume. Em uma execução da
+referência, apenas 28 das 66 rotas possíveis recebem comboios, e seis
+delas concentram cerca de $82\%$ do volume transportado:
+\ac{REAM}--\ac{REPLAN}, \ac{REFMAT}--\ac{REPLAN}, \ac{REAM}--\ac{REPAR},
+\ac{REFMAT}--\ac{REPAR}, \ac{REAM}--\ac{REFAP} e \ac{REFAP}--\ac{REFMAT}.
+Cada execução sorteia duas dessas seis rotas e as bloqueia, nos dois
+sentidos, por dois meses consecutivos.
+
+% VERIFICAR: 66 = C(12,2), o número de pares entre 12 nós. Com 11
+% refinarias, seriam C(11,2) = 55 pares. Há um 12º nó (terminal,
+% base de distribuição)? Ajustar o número ou explicar.
+
+\subsection{Cenário 9 -- Variação do teto de \ac{FUT}}
+
+O teto de \ac{FUT} varia de $80\%$ a $98\%$, em passos de dois pontos
+percentuais, com 10 execuções por nível. Nos níveis em que o teto
+fica abaixo do piso de $94\%$, o piso é igualado ao teto, e as
+refinarias operam com utilização fixa.
+
+\section{Tratamento estatístico dos resultados}
+\label{sec:tratamento}
+
+Os resultados de cada execução são registrados em arquivos CSV e
+processados em Python. Para cada indicador e cada condição simulada,
+calculam-se a média, o desvio padrão, o erro padrão e o intervalo de
+confiança de $95\%$ da média, com base na distribuição t de Student.
+Cada condição é comparada à referência por meio do teste t pareado, e
+os valores $p$ são ajustados pelo procedimento de Holm \cite{holm1979}
+para controlar falsas detecções nas múltiplas comparações.
+
+\subsection{Desvio padrão e erro padrão}
+
+O desvio padrão amostral descreve a dispersão dos resultados de um
+indicador entre as execuções de uma mesma condição:
+\begin{equation}
+s = \sqrt{\frac{1}{n-1}\sum_{k=1}^{n}(x_k-\bar{x})^2},
+\end{equation}
+em que $x_k$ é o resultado da execução $k$, $\bar{x}$ é a média e $n$
+é o número de execuções.
+
+O erro padrão estima a variabilidade da média que se obteria ao
+repetir baterias de execuções da mesma condição. Sob independência
+entre as execuções, é dado por:
+\begin{equation}
+EP(\bar{x}) = \frac{s}{\sqrt{n}}.
+\end{equation}
+Enquanto o desvio padrão descreve a dispersão dos resultados
+individuais, o erro padrão descreve a incerteza da média estimada.
+
+\subsection{Teste t pareado}
+
+Para estimar o efeito de cada cenário, comparam-se pares de execuções
+de mesmo índice: a execução $k$ de um cenário com a execução $k$ da
+referência. Como ambas compartilham os mesmos números aleatórios, a
+diferença
+\begin{equation}
+d_k = x_k^{\text{cenário}} - x_k^{\text{referência}}
+\end{equation}
+isola o efeito da alteração imposta pelo cenário.
+
+As hipóteses testadas são:
+\begin{equation}
+H_0:\ \Delta = 0
+\qquad\text{e}\qquad
+H_1:\ \Delta \neq 0,
+\end{equation}
+em que $\Delta = \mu_{\text{cenário}} - \mu_{\text{referência}}$ é a
+diferença entre as médias verdadeiras. A hipótese alternativa é
+bilateral: admite diferença em qualquer sentido.
+
+A estatística de teste é:
+\begin{equation}
+t_{\text{calc}} = \frac{\bar{d}}{s_d/\sqrt{n}},
+\end{equation}
+em que $\bar{d}$ e $s_d$ são a média e o desvio padrão das diferenças
+pareadas. Assim, $t_{\text{calc}}$ expressa a distância entre a
+diferença média observada e zero em unidades de erro padrão. Para os
+cenários 1 a 8, $n = 100$; no Cenário~9, cada nível de teto tem
+$n = 10$.
+
+O valor crítico $t_{\text{crít}}$ é tal que
+\begin{equation}
+\int_{-t_{\text{crít}}}^{t_{\text{crít}}} f_{n-1}(u)\,du = 0{,}95,
+\end{equation}
+em que $f_{n-1}$ é a densidade da distribuição t com $n-1$ graus de
+liberdade. Para $n = 10$, $t_{\text{crít}} \approx 2{,}262$; para
+$n = 100$, $t_{\text{crít}} \approx 1{,}984$.
+
+% VERIFICAR: com n = 10, o teste depende mais da hipótese de
+% normalidade das diferenças; vale mencionar. Se algum indicador
+% tiver s_d = 0 (por exemplo, cobertura de 100% em todas as
+% execuções), t não é definido: informar como esses casos são
+% tratados.
+
+\subsection{Valor \texorpdfstring{$p$}{p} bruto}
+
+O valor $p$ de cada comparação é:
+\begin{equation}
+p = 2\,P\bigl(T \geq |t_{\text{calc}}|\bigr),
+\end{equation}
+em que $T$ segue a distribuição t com $n-1$ graus de liberdade. Ele é
+a probabilidade, supondo $H_0$ verdadeira, de obter uma estatística
+tão extrema quanto a observada ou mais. Como se refere a uma única
+comparação, e o trabalho realiza várias, é denominado $p$ bruto.
+
+\subsection{Valor \texorpdfstring{$p$}{p} ajustado por Holm}
+
+São comparadas à referência 17 condições (os cenários 1, 2 e 4 a 8,
+e os 10 níveis do Cenário~9) em 13 indicadores, totalizando 221
+comparações. O procedimento de Holm \cite{holm1979} ajusta os valores
+$p$ de modo a manter em $5\%$ a probabilidade de declarar ao menos
+uma diferença falsa em toda essa família de comparações (taxa de erro
+por família). Rejeita-se $H_0$ quando $p_{\text{Holm}} < 0{,}05$, e
+essas comparações são marcadas com asterisco nas tabelas de
+resultados.
+
+\subsection{Intervalos de confiança}
+
+O intervalo de confiança de $95\%$ da média de um indicador é:
+\begin{equation}
+IC_{95\%}(\mu) = \bar{x} \pm t_{\text{crít}}\,\frac{s}{\sqrt{n}}.
+\end{equation}
+Sob as hipóteses do método, cerca de $95\%$ dos intervalos construídos
+dessa forma, em baterias repetidas, conteriam a média verdadeira.
+Quanto mais estreito o intervalo, mais precisa a estimativa.
+
+Analogamente, o intervalo de confiança de $95\%$ da diferença média
+entre um cenário e a referência é:
+\begin{equation}
+IC_{95\%}(\Delta) = \bar{d} \pm t_{\text{crít}}\,\frac{s_d}{\sqrt{n}}.
+\end{equation}
+Esse intervalo é o principal resultado da análise: estima o tamanho do
+efeito de cada cenário e a precisão dessa estimativa.
+
+\section{Síntese dos elementos da análise}
+
+A Tabela~\ref{tab-elementos-analise-estatistica} resume os elementos
+da análise estatística e o papel de cada um no estudo.
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Elementos da análise estatística]{Elementos da análise estatística e suas funções no estudo.}
+\label{tab-elementos-analise-estatistica}
+\begin{tabular}{p{4.6cm}|p{10.0cm}}
+\hline
+\textbf{Elemento} & \textbf{Função no estudo}\\
+\hline
+Média de cobertura &
+Indica quanto da demanda um cenário atende, em média, nas execuções.\\
+\hline
+Desvio padrão &
+Descreve a dispersão dos resultados das execuções em torno da média.\\
+\hline
+Erro padrão &
+Estima a incerteza da média; quanto menor, mais precisa a estimativa.\\
+\hline
+Distribuição t de Student &
+Distribuição de referência para os intervalos de confiança e os valores $p$.\\
+\hline
+$t_{\text{crít}}$ &
+Multiplicador definido pelo nível de confiança e pelos graus de liberdade, usado nos intervalos de confiança.\\
+\hline
+IC de $95\%$ da média &
+Incerteza da estimativa da média de cada condição; refere-se à média, não a execuções individuais.\\
+\hline
+Diferença média pareada &
+Estimativa do efeito de um cenário sobre um indicador, em relação à referência.\\
+\hline
+IC de $95\%$ da diferença &
+Incerteza do efeito estimado; principal resultado da comparação entre cenários.\\
+\hline
+$t_{\text{calc}}$ &
+Distância entre a diferença média observada e zero, em erros padrão.\\
+\hline
+Valor $p$ bruto &
+Evidência contra $H_0$ em uma comparação isolada.\\
+\hline
+Valor $p$ de Holm &
+Evidência contra $H_0$ controlando falsas detecções no conjunto das 221 comparações.\\
+\hline
+Comparação com o controle &
+Contextualiza a produção e a cobertura simuladas frente ao observado em 2025, dentro das simplificações do modelo.\\
+\hline
+\end{tabular}
+\legend{Fonte: Elaborado pelo autor.}
+\end{table}

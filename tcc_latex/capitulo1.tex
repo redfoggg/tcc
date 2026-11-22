@@ -1,0 +1,57 @@
+\chapter{Introdução}
+
+\section{Contexto atual e histórico da otimização em economias em escala}
+A aplicação de métodos matemáticos e computacionais ao planejamento da produção e da economia como um todo, por meio de planos centrais orientados ao atendimento das necessidades sociais e não à maximização do lucro, permaneceu por muito tempo à margem do debate acadêmico. A Programação Linear ilustra bem esse percurso. Formulada originalmente por Kantorovich (1939) para otimizar a alocação de recursos na produção industrial soviética, e desenvolvida de forma independente por Dantzig, cujo método Simplex (1947) tornou viável a resolução de problemas de grande porte, ela nasceu justamente como ferramenta de planejamento. Hoje, porém, embora amplamente empregada na indústria, na logística e no setor de energia, a Programação Linear raramente é discutida a partir dessa perspectiva original.
+
+Consolidou-se a ideia de que a Programação Linear, quando aplicada à economia, serve apenas para maximizar lucros ou minimizar custos. A prática de grandes corporações como Walmart e Amazon, cujas receitas anuais superam o PIB de muitos países, sugere um quadro mais amplo. Internamente, essas empresas coordenam a alocação de recursos por meio de planejamento algorítmico, sem um mercado interno entre suas unidades: o objetivo operacional é garantir que os produtos estejam disponíveis em uma região antes mesmo de serem comprados. 
+
+Um exemplo é a patente de \emph{anticipatory shipping} concedida à Amazon em 2013, que descreve o uso de dados históricos de consumo para prever a demanda regional por um produto e deslocar estoque para perto dos consumidores antes da efetivação das compras. Nesse caso, a função objetivo operacional é \emph{minimizar o tempo de atendimento físico da demanda}, e não diretamente maximizar as vendas, ainda que o aumento das vendas seja uma consequência esperada, dado o valor que os consumidores atribuem à entrega rápida.
+
+O Walmart, por sua vez, funciona internamente de modo análogo a uma economia planificada. Seus departamentos e centros de distribuição não negociam mercadorias entre si por meio de preços livres: o fluxo de produtos é determinado por modelos de otimização e logística que incorporam restrições físicas, como a capacidade dos caminhões, o atendimento da demanda de cada loja e o prazo de validade dos produtos perecíveis. Esses exemplos mostram que as técnicas de planejamento independem do objetivo a que servem: a mesma estrutura matemática que minimiza o tempo de entrega de uma corporação pode, em princípio, ser orientada ao atendimento de necessidades sociais. Surge, então, a questão que orienta este trabalho: em que medida esses métodos poderiam ser aplicados ao planejamento de setores essenciais à reprodução social, como alimentação, energia e saúde, e quais obstáculos técnicos e informacionais se colocam a essa aplicação?
+
+% \section{Petrobras e a demanda interna de Gasolina C}
+
+A Petrobras, uma das maiores petroleiras do mundo e referência internacional na exploração em águas profundas, responde pela maior parte do abastecimento de derivados de petróleo no Brasil. Desde meados da década de 2010, contudo, a empresa passou por mudanças orientadas à abertura do mercado e à priorização do retorno aos acionistas. Duas delas se destacam. A primeira foi a adoção, em outubro de 2016, da política de Preço de Paridade de Importação (PPI), que atrelava os preços internos de gasolina e diesel às cotações internacionais e vigorou até maio de 2023 \cite{petrobras2023}. A segunda foi o programa de venda de refinarias, que incluiu a Refinaria Landulpho Alves, na Bahia (2021), a Refinaria Isaac Sabbá, no Amazonas (2022), e a Refinaria Clara Camarão, no Rio Grande do Norte (2023).
+
+Os efeitos dessas vendas são objeto de debate. No caso da Isaac Sabbá, hoje Refinaria da Amazônia (REAM), controlada pelo Grupo Atem, estudos apontam forte queda na produção de derivados após a privatização \cite{ineep2025}, e o preço da gasolina no Amazonas passou a superar a média nacional \cite{eixos2026}. Em 2024, as vendas de gasolina C no Brasil somaram cerca de 44 milhões de $m^3$ \cite{anp2025}, o que corresponde a aproximadamente 32 milhões de $m^3$ de gasolina A, descontada a mistura obrigatória de etanol anidro. No mesmo ano, as refinarias da Petrobras produziram 24,4 milhões de $m^3$ de gasolina, operando com fator de utilização superior a 90\% \cite{petrobras2025}. A diferença é coberta por refinarias privadas e por importações. O limite à autossuficiência, portanto, não está na ociosidade das refinarias existentes, mas na capacidade instalada, cuja expansão depende de investimento. Nesse contexto, a destinação do resultado da empresa torna-se uma escolha de planejamento: no segundo trimestre de 2022, a Petrobras foi a maior pagadora de dividendos do mundo, com cerca de US\$ 9,7 bilhões distribuídos \cite{janus2022}.
+
+Este trabalho adota 2025 como ano-base. Nesse ano, a demanda nacional por gasolina A foi de 33,44 milhões de $m^3$, enquanto a produção das 11 refinarias do país que produzem gasolina A, incluindo as que foram privatizadas recentemente, somou 28,25 milhões de $m^3$ \cite{anp2026}. O déficit de 5,19 milhões de $m^3$, cerca de 15,5\% da demanda, foi coberto por importações. O objetivo deste trabalho é investigar, por meio de um modelo de otimização simplificado e sob hipóteses descritas ao longo do texto, estratégias de planejamento da produção que minimizem esse déficit, aproximando a oferta nacional da demanda observada em 2025.
+
+\section{Objetivos, Justificativa e Contribuições}
+
+\subsection{Objetivo Geral}
+
+Desenvolver e avaliar um modelo de otimização, baseado em Programação Linear, para o planejamento da produção de gasolina A no parque de refino brasileiro, com o objetivo de minimizar o déficit entre a produção nacional e a demanda observada em 2025, utilizando dados públicos do setor.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+  \item Levantar e organizar os dados de produção, capacidade de refino e demanda de gasolina A no Brasil para o ano-base de 2025;
+  \item Formular um modelo de Programação Linear que represente as refinarias, suas capacidades e as restrições físicas e operacionais relevantes;
+  \item Resolver o modelo e comparar a produção ótima obtida com a produção efetivamente realizada em 2025;
+  \item Analisar a sensibilidade dos resultados às principais hipóteses adotadas;
+  \item Discutir as implicações dos resultados para o debate sobre planejamento econômico apoiado em métodos computacionais.
+\end{itemize}
+
+% \subsection{Objetivo Geral}
+% Contribuir no reacendimento do debate econômico, apoiado na computação e no potencial das atuais ferramentas e algoritmos, o planejamento centralizado da economia a fim de servir a sociedade como um todo.
+
+% Neste trabalho de conclusão de curso, me apoiarei na quantidade de dados que temos no setor do petróleo brasileiro para demonstrar que com a computação podemos, com apenas uma fração da capacidade instalada no país, suprir ao máximo a necessidade de Gasolina A que hoje depende de importações por pura decisão de mercado.
+
+% \subsection{Objetivos Específicos}
+% Enumerar aqui os objetivos especificos do trabalho : listar itens enumerados, alcançados pelo trabalho nos resultados.
+
+\subsection{Justificativa}
+
+O Brasil é autossuficiente na produção de petróleo bruto, mas depende da importação de derivados para atender sua demanda interna: em 2025, cerca de 15\% do consumo de gasolina A foi suprido por importações \cite{anp2026}. Essa dependência expõe o país à volatilidade dos preços internacionais e do câmbio, com efeitos diretos sobre o custo do transporte, dos alimentos e da produção em geral, o que torna o abastecimento de combustíveis uma questão de interesse público, e não apenas empresarial. Ao mesmo tempo, as técnicas de otimização que tornariam possível um planejamento sistemático desse abastecimento são amplamente dominadas e empregadas por grandes corporações na coordenação de suas operações internas \cite{phillips2019}, mas raramente são discutidas como instrumento de planejamento orientado às necessidades sociais. A disponibilidade de dados públicos detalhados sobre o setor, publicados pela ANP, permite investigar essa possibilidade com base em informações reais. Este trabalho se justifica, portanto, por aplicar ferramentas consolidadas de Programação Linear a um problema concreto e de relevância nacional, oferecendo uma avaliação quantitativa do quanto o planejamento da produção pode reduzir a dependência externa de gasolina A.
+
+\subsection{Principais Contribuições do Trabalho}
+
+\begin{enumerate}
+  \item A organização de uma base de dados consolidada sobre capacidade de refino, produção e demanda de gasolina A no Brasil para o ano de 2025, construída a partir de fontes públicas;
+  \item A formulação de um modelo de Programação Linear para o planejamento da produção de gasolina A no parque de refino nacional, com restrições físicas e operacionais explícitas;
+  \item A comparação quantitativa entre a produção ótima obtida pelo modelo e a produção efetivamente realizada em 2025, indicando a parcela do déficit que poderia ser reduzida por meio de planejamento;
+  \item A disponibilização do modelo e do código desenvolvidos, de modo a permitir a reprodução dos resultados e sua extensão a outros derivados ou anos-base.
+\end{enumerate}
+
+

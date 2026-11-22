@@ -1,0 +1,239 @@
+% ============================================================
+% Capítulo — Fundamentação Teórica (revisado)
+% Requer amsmath. Novas referências em referencias_fundamentacao.bib
+% ============================================================
+
+\chapter{Fundamentação Teórica}
+
+O planejamento da produção e da distribuição de derivados de petróleo
+é um dos campos de aplicação mais tradicionais da pesquisa
+operacional. A própria Programação Linear nasceu de problemas de
+alocação de recursos na produção \cite{kantorovich1939,dantzig1963}, e
+a indústria do refino foi uma das primeiras a adotá-la em escala
+industrial. No Brasil, a Petrobras passou a utilizar, a partir de
+meados da década de 1990, ferramentas comerciais de planejamento
+baseadas em Programação Linear em suas refinarias \cite{joly2012}, e
+uma extensa literatura acadêmica, em grande parte desenvolvida em
+parceria com a empresa, propôs modelos de programação matemática para
+o planejamento e a programação da produção nas refinarias
+\cite{pinto2000}, para a operação integrada da cadeia de suprimento de
+petróleo e derivados \cite{neiro2004} e para o planejamento de
+investimentos na infraestrutura logística de distribuição
+\cite{fiorencio2015}.
+
+Este trabalho se insere nessa linha, mas com um recorte diferente:
+em vez de minimizar custos ou maximizar margens, o modelo proposto
+busca minimizar a demanda não atendida de gasolina A no país. Para
+fundamentar esse modelo e sua implementação, este capítulo apresenta,
+na ordem: (i) a formulação geral da Programação Linear, base do
+planejador diário; (ii) o HiGHS, solucionador utilizado para resolver
+o problema; (iii) a distinção entre gasolina A e gasolina C, necessária
+para converter os dados de vendas em demanda de produção; e (iv) o
+ecossistema Erlang/Elixir, sobre o qual foi construído o simulador que
+reproduz a operação das refinarias e o transporte entre elas.
+
+% ------------------------------------------------------------
+\section{Programação Linear}
+
+Muitos problemas práticos consistem em maximizar ou minimizar um
+objetivo dispondo de recursos limitados e sujeitos a restrições
+concorrentes. Quando tanto o objetivo quanto as restrições podem ser
+expressos como funções lineares das variáveis de decisão, o problema é
+de \textbf{Programação Linear} (PL). A apresentação desta seção segue
+\citeonline[p.~853--854]{Cormen:2022}.
+
+\subsection{Formulação geral}
+
+Dados números reais $a_1, a_2, \dots, a_n$ e variáveis
+$x_1, x_2, \dots, x_n$, uma \textbf{função linear} $f$ sobre essas
+variáveis é definida por:
+\begin{equation}
+\label{eq:general-linear-function-def}
+f(x_1, x_2, \dots, x_n) = a_1x_1 + a_2x_2 + \dots + a_nx_n
+= \sum_{j=1}^{n} a_jx_j .
+\end{equation}
+
+Sendo $b$ um número real, a equação
+\begin{equation}
+\label{eq:general-linear-equality-def}
+f(x_1, x_2, \dots, x_n) = b
+\end{equation}
+é uma \textit{igualdade linear}, e as expressões
+$f(x_1, \dots, x_n) \leq b$ e $f(x_1, \dots, x_n) \geq b$ são
+\textit{desigualdades lineares}. Ambas são chamadas de
+\textit{restrições lineares}; desigualdades estritas ($<$ ou $>$) não
+são admitidas em Programação Linear.
+
+Um problema de Programação Linear consiste em maximizar ou minimizar
+uma função linear, a \textit{função objetivo}, sujeita a um conjunto
+finito de restrições lineares. Conforme o sentido da otimização, fala-se
+em \textit{programa linear de maximização} ou de \textit{minimização}.
+Na forma padrão, um programa linear de maximização recebe $n$ números
+reais $c_1, \dots, c_n$, $m$ números reais $b_1, \dots, b_m$ e $mn$
+números reais $a_{ij}$, com $i = 1, \dots, m$ e $j = 1, \dots, n$, e
+busca os valores $x_1, \dots, x_n$ que maximizam
+\begin{equation}
+\label{eq:general-linear-maximization-def}
+\sum_{j=1}^{n} c_jx_j
+\end{equation}
+sujeitos a
+\begin{equation}
+\label{eq:general-linear-maximization-restrictions-def}
+\begin{aligned}
+\sum_{j=1}^{n} a_{ij}x_j &\leq b_i, && i = 1, \dots, m,\\
+x_j &\geq 0, && j = 1, \dots, n.
+\end{aligned}
+\end{equation}
+
+A expressão \eqref{eq:general-linear-maximization-def} é a função
+objetivo, e as $n + m$ desigualdades
+\eqref{eq:general-linear-maximization-restrictions-def} são as
+restrições. Em notação matricial, o problema se escreve como
+$\max\{\mathbf{c}^{\top}\mathbf{x} : A\mathbf{x} \leq \mathbf{b},\
+\mathbf{x} \geq \mathbf{0}\}$.
+
+Problemas de minimização, com restrições de igualdade ou com variáveis
+limitadas superiormente, como o modelo deste trabalho, podem ser
+reescritos nessa forma padrão: minimizar $\mathbf{c}^{\top}\mathbf{x}$
+equivale a maximizar $-\mathbf{c}^{\top}\mathbf{x}$, e cada igualdade
+equivale a um par de desigualdades opostas \cite{Cormen:2022}. Essa
+generalidade, aliada à existência de algoritmos eficientes para
+problemas de grande porte, como o método simplex \cite{dantzig1963},
+explica o amplo uso da Programação Linear em problemas de alocação de
+recursos escassos.
+
+\subsection{HiGHS}
+
+O HiGHS é um \emph{software} de código aberto, escrito em C++, para a
+solução de problemas de Programação Linear (LP), Programação Inteira
+Mista (MIP) e Programação Quadrática (QP) \cite{HiGHS:site}. Para
+problemas lineares, implementa, entre outros, o método simplex dual
+revisado com paralelismo \cite{huangfu2018}, e é atualmente um dos
+solucionadores abertos de melhor desempenho.
+
+Além da interface nativa em C++, o HiGHS dispõe de interfaces para
+diversas linguagens, entre elas Rust, adotada neste trabalho por
+integrar-se de forma direta ao Elixir por meio de NIFs, discutidas na
+Seção~\ref{sec:beam}. Neste trabalho, o HiGHS resolve um problema de
+Programação Linear com variáveis contínuas, que representam o petróleo
+processado em cada refinaria e as faltas e sobras dos balanços de
+gasolina.
+
+% ------------------------------------------------------------
+\section{Gasolina A e gasolina C}
+
+A gasolina automotiva é uma mistura de hidrocarbonetos obtida a partir
+do processamento de correntes de petróleo. No Brasil, a distinção
+entre gasolina A e gasolina C diz respeito à adição de etanol anidro
+combustível. A \textbf{gasolina A} é o produto sem essa adição,
+produzido por agentes autorizados, como refinarias, centrais
+petroquímicas e formuladores, e vendido às distribuidoras de
+combustíveis \cite{ANP:Gasolina:2026}.
+
+A \textbf{gasolina C} resulta da mistura de gasolina A com etanol
+anidro, realizada pelas distribuidoras no percentual estabelecido pela
+legislação, e é o produto vendido ao consumidor final nos postos
+revendedores. O volume de gasolina C comercializado inclui, portanto,
+tanto a parcela de gasolina A quanto a de etanol
+\cite{ANP:Gasolina:2026}.
+
+O teor de etanol depende da categoria do combustível e do período
+considerado. Em 2025, ano-base deste trabalho, o teor obrigatório na
+gasolina C comum passou de $27\%$ para $30\%$ em volume a partir de
+1º de agosto, conforme a Resolução CNPE nº~9, de 25 de junho de 2025,
+que fixou em $25\%$ o teor da gasolina C \emph{premium}
+\cite{ANP:E30:2025,ANP:Gasolina:2026}.
+
+Essa distinção é central para este trabalho: as refinarias produzem
+gasolina A, mas os dados públicos de consumo referem-se às vendas de
+gasolina C. Comparar produção e demanda exige, portanto, converter as
+vendas para uma base volumétrica compatível, descontando a parcela de
+etanol presente no combustível comercializado.
+
+% ------------------------------------------------------------
+\section{BEAM, Erlang e Elixir}
+\label{sec:beam}
+
+O simulador desenvolvido neste trabalho representa cada refinaria e
+cada comboio como uma entidade independente, que mantém seu próprio
+estado e troca mensagens com as demais. Esse tipo de modelagem exige
+uma plataforma capaz de executar grande número de processos
+concorrentes com baixo custo, o que motivou a escolha do ecossistema
+Erlang, descrito nesta seção.
+
+\subsection{BEAM e ERTS}
+
+A BEAM (\emph{Bogdan's/Björn's Erlang Abstract Machine}) é a máquina
+virtual que executa o código dos programas no \emph{Erlang Runtime
+System} (ERTS) \cite{ErlangBlog:2023}. Embora frequentemente
+confundida com o próprio ambiente de execução, a BEAM apenas executa
+instruções: trata-se de uma máquina de registradores, na qual todas as
+instruções operam sobre registradores nomeados. Por isso, conceitos
+como processos, portas e tabelas ETS não pertencem à BEAM, mas ao
+ERTS.
+
+O ERTS é o conjunto que fornece a infraestrutura e as funcionalidades
+básicas para executar um sistema Erlang. Ele inclui o emulador (a
+BEAM); um gerenciador de concorrência, com escalonadores próprios,
+capaz de gerenciar milhões de processos leves; uma camada de baixo
+nível para operações assíncronas de entrada e saída e para a
+comunicação entre nós distribuídos; e as BIFs (\emph{built-in
+functions}), funções nativas do módulo fundamental \textit{erlang}.
+
+\subsection{Elixir}
+
+Elixir é uma linguagem funcional, de tipagem dinâmica, que compila para
+a BEAM e, portanto, executa sobre o mesmo ambiente que os programas
+Erlang. Foi lançada oficialmente em 25 de maio de 2012
+\cite{Valim:2012}, 26 anos após a criação do Erlang na Ericsson, em
+1986, e 14 anos após a abertura de seu código, em 1998. Tornou-se a
+linguagem mais conhecida desse ecossistema por oferecer acesso mais
+ergonômico aos recursos do ERTS e da BEAM.
+
+Esses recursos permitem construir sistemas distribuídos capazes de
+coordenar milhões de processos concorrentes, o que torna o Elixir
+adequado a simulações com milhares de entidades simultâneas: em
+simulações biológicas, cada indivíduo pode ser um processo
+autocontido; em problemas logísticos, como o deste trabalho, cada
+comboio, rota, refinaria ou loja pode ser representado por um
+processo próprio.
+
+O código em Elixir pode ainda chamar funções escritas em linguagens de
+sistemas, como C ou Rust, por meio de NIFs (\emph{Native Implemented
+Functions}). Essas funções são carregadas pela BEAM e executadas com o
+desempenho do código nativo, o que permite delegar a elas as partes
+computacionalmente mais pesadas de uma aplicação.
+
+\subsection{OTP}
+
+O OTP (\emph{Open Telecom Platform}) é uma coleção de bibliotecas e
+\emph{middleware} que integra a distribuição de código aberto do
+Erlang. É tão essencial à linguagem que é comum referir-se a ela como
+Erlang/OTP. O OTP define os comportamentos fundamentais para criar e
+supervisionar processos e para gerenciar a comunicação entre eles,
+dos quais dois são utilizados neste trabalho: o \texttt{GenServer} e
+o \texttt{Supervisor}.
+
+\subsubsection{GenServer}
+
+O \texttt{GenServer} é o comportamento do OTP que representa um
+processo servidor genérico: um processo com estado próprio, capaz de
+receber e enviar mensagens. Por ser leve, pode ser instanciado aos
+milhares para representar sistemas com muitas entidades que operam
+de forma concorrente.
+
+\subsubsection{Supervisor}
+
+O \texttt{Supervisor} atua em conjunto com os \texttt{GenServer}s. É
+ele que inicia os processos filhos, acompanha sua execução e os
+encerra. Quando um processo filho falha, o supervisor o reinicia a
+partir de um estado inicial conhecido e seguro.
+
+Esse mecanismo sustenta a filosofia \emph{let it crash} (``deixe
+falhar'') \cite{armstrong2003}. Em vez de tentar prever e tratar todas
+as exceções com blocos \texttt{try/catch}, o desenvolvedor permite
+que o processo afetado falhe; como os processos são isolados, a falha
+não se propaga aos demais, e o supervisor restaura o processo
+automaticamente. Isso permite que o código se concentre no fluxo
+principal da aplicação, enquanto a recuperação de falhas fica a cargo
+da árvore de supervisão.

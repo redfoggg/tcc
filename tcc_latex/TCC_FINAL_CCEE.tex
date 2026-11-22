@@ -1,0 +1,235 @@
+% Figuras como caixas vazias para acelerar a compilação.
+% Comente a linha abaixo para gerar a versão final.
+% \PassOptionsToPackage{draft}{graphicx}
+
+\documentclass{CCEE_UFBA_Class}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%	Arquivo criado pelo Colegiado do
+%   curso de Eng. Elétrica utilizando
+%   como base a classe AbnTeX2.
+%   Autores: André Tahim e Cristiane Paim
+%	Universidade Federal da Bahia
+%	Escola Politécnica
+%   Deptº de Eng. Elétrica e de Computação
+%	07/01/2021
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% ---
+% Informações de dados para CAPA e FOLHA DE ROSTO
+% -------------------------------------------------------------------------------
+\titulo{Sistemas planejados}
+\autor{David Christenes Silva Ferrari de Mattos}
+\orientador{Orientador(a): Prof. Edmar Egídio Purcino de Souza}
+%\coorientador{Coorientador(a): Prof. Dr. Y} % Comente se nao existir.
+\local{Salvador-Ba -- Brasil}
+\data{12 de dezembro de 2026}
+\tipotrabalho{Relatório técnico}
+% Nâo modifique o texto do preâmbulo!
+\preambulo{Projeto apresentado ao Curso de Graduação em Engenharia de Computação da Universidade Federal da Bahia como parte dos requisitos para a obtenção do grau de Engenheiro(a) de Computação.}
+
+
+%----------------
+% Examinadores
+%----------------
+% Coloque aqui o nome dos examinadores
+\newcommand{\bancaI}{Prof. Dr. W}
+\newcommand{\bancaII}{Prof. Dr. Y}
+%\newcommand{\bancaIII}{Prof. Dr. Z}
+%\newcommand{\bancaIV}{Prof. Dr. H}
+
+
+%-------------------
+% Comandos Facilitadores
+%-------------------
+\input{./Auxiliares/cabecalho.tex}
+
+%-------------------
+% Comandos para trechos de código
+%-------------------
+\usepackage{listings}
+\usepackage{xcolor}
+
+\renewcommand{\lstlistingname}{Código}
+\renewcommand{\lstlistlistingname}{Lista de códigos}
+% Para códigos em Rust
+\lstdefinelanguage{Rust}{
+  morekeywords={
+    as,async,await,break,const,continue,crate,
+    dyn,else,enum,extern,false,fn,for,if,impl,
+    in,let,loop,match,mod,move,mut,pub,ref,
+    return,self,Self,static,struct,super,trait,
+    true,type,unsafe,use,where,while
+  },
+  morekeywords=[2]{
+    bool,char,str,
+    i8,i16,i32,i64,i128,isize,
+    u8,u16,u32,u64,u128,usize,
+    f32,f64,
+    String,Vec,Option,Result,
+    Some,None,Ok,Err
+  },
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]"
+}
+
+\lstdefinestyle{rust}{
+  language=Rust,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{purple!60!black}\bfseries,
+  keywordstyle=[2]\color{blue!60!black},
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{green!40!black},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=8pt,
+  frame=single,
+  breaklines=true,
+  keepspaces=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  tabsize=2,
+  captionpos=t
+}
+
+
+% Para códigos em Elixir
+\lstdefinelanguage{Elixir}{
+  morekeywords={
+    defmodule,def,defp,do,end,fn,
+    case,when,if,else,cond,
+    try,after,catch,rescue,with,
+    alias,use,import,require,
+    true,false,nil
+  },
+  sensitive=true,
+  morecomment=[l]{\#},
+  morestring=[b]"
+}
+
+\lstdefinestyle{elixir}{
+  language=Elixir,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{purple!60!black}\bfseries,
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{green!40!black},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=8pt,
+  frame=single,
+  breaklines=true,
+  keepspaces=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  tabsize=2,
+  captionpos=t
+}
+
+% Compila apenas os capítulos listados (os demais mantêm numeração
+% e referências da última compilação completa).
+% Comente a linha abaixo para gerar o documento inteiro.
+% \includeonly{capitulo3}
+
+\begin{document}
+	
+% Seleciona o idioma do documento (conforme pacotes do babel)
+%\selectlanguage{english}
+\selectlanguage{brazil}
+
+% Retira espaço extra obsoleto entre as frases.
+\frenchspacing 
+
+% ----------------------------------------------------------
+% ELEMENTOS PRÉ-TEXTUAIS
+% ----------------------------------------------------------
+% \pretextual
+
+% ---
+% Capa
+% ---
+\pagenumbering{Alph}
+\imprimircapa
+\pagenumbering{arabic}
+% ---
+
+% ---
+% Folha de rosto
+% (o * indica que haverá a ficha bibliográfica)
+% ---
+\imprimirfolhaderosto
+% ---
+\cleardoublepage
+
+\input{folhaDeAprovacao.tex}
+
+% \input{dedicatoria.tex}
+
+\input{agradecimentos.tex}
+
+\input{epigrafe.tex}
+
+\input{resumo.tex}
+
+% ---
+% inserir lista de ilustrações
+% ---
+\pdfbookmark[0]{\listfigurename}{lof}
+\listoffigures*
+\cleardoublepage
+% ---
+
+% ---
+% inserir lista de tabelas
+% ---
+\pdfbookmark[0]{\listtablename}{lot}
+\listoftables*
+\cleardoublepage
+% ---
+
+% ---
+% inserir lista de abreviaturas e siglas
+% ---
+\input{./Auxiliares/listaAcronimos.tex}
+% ---
+
+% ---
+% inserir lista de símbolos
+% ---
+\input{./Auxiliares/listaSimbolos.tex}
+% ---
+
+% ---
+% inserir o sumario
+% ---
+\pdfbookmark[0]{\contentsname}{toc}
+\tableofcontents*
+\cleardoublepage
+% ---
+
+% ----------------------------------------------------------
+% ELEMENTOS TEXTUAIS
+% ----------------------------------------------------------
+\textual
+	
+%%%%%%%%%%%%%%
+%	CAPÍTULOS
+%%%%%%%%%%%%%%
+\include{capitulo1}
+\include{capitulo2}
+\include{capitulo3}
+% \include{capitulo4}
+\include{capitulo5}
+\include{capitulo6}
+
+% ----------------------------------------------------------
+% ELEMENTOS PÓS-TEXTUAIS
+% ----------------------------------------------------------
+\postextual
+
+\bibliographystyle{abntex2-alf}
+\bibliography{./Auxiliares/ref-TCC}
+
+\include{apendices.tex}
+
+\end{document}

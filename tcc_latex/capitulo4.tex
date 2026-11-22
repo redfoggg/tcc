@@ -1,0 +1,998 @@
+\chapter{Arquitetura e implementação do simulador}
+
+O simulador é composto por dois sistemas. O primeiro, escrito em Rust,
+executa o planejador e resolve o problema de otimização por meio da
+interface Rust da biblioteca HiGHS \cite{HiGHS:site}. O segundo, escrito
+em Elixir, orquestra a simulação e utiliza o \emph{framework} Phoenix
+para oferecer uma interface web de acompanhamento. Essa interface não
+faz parte do escopo do trabalho; ela apenas facilita o desenvolvimento
+e a inspeção das execuções.
+
+A integração entre os dois sistemas é feita por meio de NIFs
+(\emph{Native Implemented Functions}), que permitem chamar, a partir do
+Elixir, funções compiladas em Rust com o desempenho de uma linguagem
+de sistemas. Assim, a parte computacionalmente mais pesada fica em
+Rust, enquanto a orquestração e a coleta de dados ficam em Elixir.
+Além de facilitar o desenvolvimento, o Elixir oferece, como discutido
+na fundamentação teórica, o suporte à concorrência massiva explorado
+neste trabalho.
+
+O modelo considera 11 refinarias, listadas na
+Tabela~\ref{tab-refinarias-modelo}.
+
+\begin{table}[htb]
+\centering
+\ABNTEXfontereduzida
+\caption[Refinarias consideradas no modelo]{Refinarias consideradas no modelo e suas unidades da federação.}
+\label{tab-refinarias-modelo}
+\begin{tabular}{p{4.6cm}|p{10.0cm}}
+\textbf{Código no modelo} & \textbf{Refinaria e localização}\\
+\hline
+REAM & Refinaria da Amazônia, em Manaus (AM).\\
+\hline
+RECAP & Refinaria de Capuava, em Mauá (SP).\\
+\hline
+REDUC & Refinaria Duque de Caxias, em Duque de Caxias (RJ).\\
+\hline
+REFAP & Refinaria Alberto Pasqualini, em Canoas (RS).\\
+\hline
+REFMAT & Refinaria de Mataripe, em São Francisco do Conde (BA).\\
+\hline
+REGAP & Refinaria Gabriel Passos, em Betim (MG).\\
+\hline
+REPAR & Refinaria Presidente Getúlio Vargas, em Araucária (PR).\\
+\hline
+REPLAN & Refinaria de Paulínia, em Paulínia (SP).\\
+\hline
+REVAP & Refinaria Henrique Lage, em São José dos Campos (SP).\\
+\hline
+RPBC & Refinaria Presidente Bernardes, em Cubatão (SP).\\
+\hline
+RPCC & Refinaria Potiguar Clara Camarão, em Guamaré (RN).\\
+\hline
+\end{tabular}
+\legend{Fonte: Elaborado pelo autor a partir do catálogo do simulador.}
+\end{table}
+\clearpage
+
+As refinarias podem trocar comboios entre si por meio de 38 pares,
+que ligam refinarias de regiões diferentes, conforme a
+Tabela~\ref{tab-rotas-potenciais}.
+
+\begin{table}[htb]
+\centering
+\ABNTEXfontereduzida
+\caption[Ligações potenciais entre regiões]{Ligações potenciais de transporte entre refinarias de regiões diferentes.}
+\label{tab-rotas-potenciais}
+\begin{tabular}{p{4.6cm}|p{10.0cm}}
+\textbf{Regiões conectadas} & \textbf{Combinações de refinarias}\\
+\hline
+Norte $\leftrightarrow$ Nordeste &
+REAM com REFMAT ou RPCC. Total de 2 pares.\\
+\hline
+Norte $\leftrightarrow$ Sudeste &
+REAM com RECAP, REDUC, REGAP, REPLAN, REVAP ou RPBC.
+Total de 6 pares.\\
+\hline
+Norte $\leftrightarrow$ Sul &
+REAM com REFAP ou REPAR. Total de 2 pares.\\
+\hline
+Nordeste $\leftrightarrow$ Sudeste &
+Cada refinaria do conjunto \{REFMAT, RPCC\} com cada refinaria
+do conjunto \{RECAP, REDUC, REGAP, REPLAN, REVAP, RPBC\}.
+Total de 12 pares.\\
+\hline
+Nordeste $\leftrightarrow$ Sul &
+Cada refinaria do conjunto \{REFMAT, RPCC\} com REFAP ou REPAR.
+Total de 4 pares.\\
+\hline
+Sudeste $\leftrightarrow$ Sul &
+Cada refinaria do conjunto \{RECAP, REDUC, REGAP, REPLAN,
+REVAP, RPBC\} com REFAP ou REPAR.
+Total de 12 pares.\\
+\hline
+\end{tabular}
+\legend{Fonte: Elaborado pelo autor a partir do catálogo e das regras de distribuição regional do simulador.}
+\end{table}
+\clearpage
+
+Cada comboio transporta entre $20$ e $30\,\mathrm{m^3}$ de gasolina.
+Como as refinarias buscam equilibrar o atendimento das demandas
+regionais, milhares de comboios podem estar ativos em um mesmo dia da
+simulação. É nesse ponto que a máquina virtual do Erlang, sobre a qual
+o Elixir é executado, mostra sua vantagem: cada refinaria é
+representada por um processo que mantém seu próprio estado, cada
+comboio ativo é também um processo independente, e esses processos
+trocam mensagens entre si, o que permite, por exemplo, orquestrar
+novos envios em caso de falha.
+
+\section{Modelagem das refinarias}
+
+O módulo \texttt{GasolineSimulator.Refineries.Plant}, no arquivo
+\texttt{lib/gasoline\_simulator/refineries/plant.ex}, define a
+estrutura que representa uma refinaria e as funções que operam sobre
+ela. Cada refinaria é iniciada como um \texttt{GenServer}, isto é, um
+processo cujo estado representa a refinaria em um dado instante da
+simulação. O estado inicial desse processo é apresentado na
+Figura~\ref{fig:refinaria-codigo}.
+
+% TODO: converter a figura em um trecho de código (lstlisting).
+\begin{figure}[htb]
+\caption{\label{fig:refinaria-codigo}Estado inicial do processo que representa uma refinaria}
+\begin{center}
+\includegraphics[width=0.9\linewidth]{Figuras/refinaria-codigo.png}
+\end{center}
+\legend{Fonte: Elaborado pelo autor.}
+\end{figure}
+\clearpage
+
+A Tabela~\ref{tab-campos-estado-refinaria} descreve os campos desse
+estado. Alguns deles, como \texttt{routes}, que diz respeito aos
+comboios, são detalhados nas seções seguintes.
+
+\begin{table}[htb]
+\centering
+\ABNTEXfontereduzida
+\caption[Campos do estado de uma refinaria]{Campos do estado do processo que representa uma refinaria e suas funções no simulador.}
+\label{tab-campos-estado-refinaria}
+\begin{tabular}{p{4.6cm}|p{10.0cm}}
+\textbf{Campo} & \textbf{Descrição}\\
+\hline
+\texttt{id} &
+Identifica a refinaria representada pelo processo, como
+\texttt{REPLAN} ou \texttt{REFMAT}.\\
+\hline
+\texttt{run} &
+Identifica a execução da simulação. Em conjunto com \texttt{id},
+distingue processos que representam a mesma refinaria em execuções
+diferentes.\\
+\hline
+\texttt{deliveries} &
+Armazena o identificador do processo supervisor dos comboios da
+execução, utilizado para criar remessas e encerrar os processos das
+cargas que sofrem falha.\\
+\hline
+\texttt{observed} &
+Controla o registro dos comboios para consulta pelo painel.\\
+\hline
+\texttt{on\_hand} &
+Armazena o estoque disponível de gasolina A, em metros cúbicos.
+É atualizado com a produção, os recebimentos, o consumo e os envios
+de remessas.\\
+\hline
+\texttt{outgoing} &
+Mantém a lista de remessas enviadas que ainda são acompanhadas pelo
+processo da refinaria. Não representa o histórico completo dos
+envios.\\
+\hline
+\texttt{expected} &
+Mantém a lista de remessas esperadas pela refinaria, permitindo
+identificar as cargas disponíveis para recebimento em cada data
+simulada.\\
+\hline
+\texttt{routes} &
+Armazena, por destino, o número de perdas consecutivas e a eventual
+data de retomada de uma rota temporariamente suspensa.\\
+\hline
+\texttt{lost\_m3} &
+Acumula o volume de gasolina perdido nas remessas enviadas pela
+refinaria em decorrência das falhas sorteadas.\\
+\hline
+\texttt{pace} &
+Registra a fase operacional e a fração de utilização que define o
+piso base de processamento. Assume dois estados: \texttt{:ramping},
+quando a razão de utilização (\texttt{:ratio}) cresce da base de
+$0{,}40$ até o piso configurado (normalmente $0{,}94$); e
+\texttt{:open}, quando a refinaria opera normalmente, no piso
+definido por \texttt{sustainable} ou acima dele.\\
+\hline
+\texttt{sustainable} &
+Define o patamar sustentável de utilização adotado na execução. É
+utilizado como piso base fora da rampa e como patamar a ser alcançado
+durante a retomada operacional.\\
+\hline
+\end{tabular}
+\legend{Fonte: Elaborado pelo autor.}
+\end{table}
+
+O campo \texttt{observed} foi útil apenas durante o desenvolvimento e
+não tem impacto na simulação. Seu valor é sempre \texttt{false}, exceto
+no modo interativo, que executa uma única simulação na configuração de
+referência por meio da interface web.
+
+As consultas e atualizações do estado das refinarias são realizadas
+por uma \textbf{coordenação central de logística}, descrita a seguir.
+
+\section{Modelagem e funcionamento da logística centralizada}
+
+O módulo \texttt{GasolineSimulator.Refineries.Logistics}, no arquivo
+\texttt{lib/gasoline\_simulator/refineries/logistics.ex}, implementa a
+coordenação entre as refinarias. Esse módulo consulta os estoques de
+cada refinaria, identifica quais regiões têm excedente e quais
+precisam receber gasolina e, a partir disso, solicita o envio de
+comboios de refinarias com excedente para refinarias com falta, por
+meio da função
+\texttt{Plant.ship(origin, volume, day, destinations, run\_id, failure\_pct, closed\_roads)}.
+O módulo de logística trata exclusivamente da distribuição; o
+planejamento da produção cabe a outro módulo, descrito adiante.
+
+As refinarias, portanto, não negociam entre si quanto produzir nem
+para onde enviar. Elas produzem conforme o plano definido pelo
+planejador e se comunicam com o módulo de logística para saber quando
+enviar remessas e quais encomendas estão a caminho. No envio, a
+refinaria de origem recebe uma mensagem por meio de
+\texttt{GenServer.call(pid, message)}, disparada por
+\texttt{Plant.ship}.\footnote{O processo correto é localizado pelo par
+\texttt{\{run\_id, id\}}, para que execuções simultâneas, que usam os
+mesmos identificadores de refinaria, não interfiram umas nas outras.}
+
+A refinaria de origem, que tem excedente, cria um processo
+\texttt{Delivery}, que representa o comboio, e notifica o destino com
+\texttt{cast(\{state.run, peer\}, \{:track, delivery\})}. A operação
+\texttt{cast} envia uma mensagem sem aguardar resposta do
+destinatário. A refinaria de destino trata essa mensagem com o código
+da Figura~\ref{fig:refiniaria-receptora-codigo-comboio}.
+
+
+\begin{figure}[htb]
+\caption{\label{fig:refiniaria-receptora-codigo-comboio}Código de registro do comboio na refinaria receptora}
+\begin{center}
+\includegraphics[width=0.9\linewidth]{./Figuras/refiniaria-receptora-codigo-comboio.png}
+\end{center}
+\legend{Fonte: Elaborado pelo autor.}
+\end{figure}
+\clearpage
+
+A cada dia simulado, o coordenador consulta as chegadas, o que obriga
+cada refinaria a verificar se há remessas previstas para aquela data.
+A refinaria de destino consulta o processo do comboio por meio de
+\texttt{Delivery.claim(delivery.pid, day)}. Se a data de chegada já
+tiver sido atingida, o comboio responde com o volume transportado e
+encerra seu processo, e a simulação credita esse volume no estoque da
+refinaria de destino.
+
+\subsection{Modelagem dos comboios}
+
+Cada comboio é um processo \texttt{GenServer} do módulo
+\texttt{Delivery} e representa uma remessa de gasolina em trânsito
+entre duas refinarias. A Figura~\ref{fig:model-comboio} apresenta um
+exemplo da estrutura que o representa.
+
+
+\begin{figure}[htb]
+\caption{\label{fig:model-comboio}Exemplo da estrutura que representa um comboio}
+\begin{center}
+\includegraphics[width=0.9\linewidth]{./Figuras/model-comboio.png}
+\end{center}
+\legend{Fonte: Elaborado pelo autor.}
+\end{figure}
+
+Para criar um comboio, a refinaria de origem chama
+\texttt{DeliverySupervisor.start\_delivery(state.deliveries, attrs)}.
+O supervisor gera o identificador do comboio e inicia seu processo.
+Em seguida, a origem desconta o volume do próprio estoque, e a carga
+passa a ser contabilizada como carga em trânsito.
+
+O comboio armazena a data prevista de entrega, mas não conta os dias:
+a passagem do tempo é controlada pelo \texttt{Runner}, módulo
+responsável por executar as simulações. Quando consultado, o comboio
+compara a data da consulta com a data de chegada. Se a data for
+anterior à chegada, ele responde com volume zero e permanece ativo;
+caso contrário, responde com o volume transportado e encerra seu
+processo.
+
+A perda de comboios é sorteada pela refinaria de origem a cada
+despacho. A probabilidade de falha é sorteada, por padrão, entre $1\%$
+e $5\%$ por rota; no cenário de falhas elevadas, o intervalo passa a
+ser de $41\%$ a $100\%$. Determinar a perda no momento do despacho é
+uma simplificação: ela permite que o planejador reaja já no dia
+seguinte, solicitando um novo envio de mesmo volume, embora esse novo
+envio não seja garantido. Uma extensão possível, não implementada
+neste trabalho, seria permitir que a falha ocorresse em qualquer dia
+do trânsito.
+
+\section{\emph{Runner}: o coordenador da simulação}
+
+O \texttt{Runner} prepara os dados, cria os processos das refinarias,
+percorre os dias, solicita o planejamento, aplica a produção e a
+logística e consolida os resultados. É o módulo que conecta todos os
+demais e por meio do qual eles interagem com o ``mundo'' simulado.
+
+Ao contrário dos módulos anteriores, o \texttt{Runner} não é um
+\texttt{GenServer}: é um conjunto de funções que executam o fluxo da
+simulação dentro de um único processo, responsável pela coordenação
+temporal e operacional. Ele também gera ou recebe uma semente
+aleatória (\texttt{Seed}), o que permite reproduzir um experimento e
+obter exatamente os mesmos valores, pois fixa os números aleatórios
+utilizados em cada bateria de execuções.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Preparação do contexto e execução da simulação pelo Runner},
+  label={cod:runner-run}
+]
+def run(params, opts) do
+  seed = Keyword.get(opts, :seed)
+  seed_path = Keyword.get(opts, :seed_path)
+  Seed.plant(seed, {:runner, seed_path})
+
+  year_data = Repository.load_year(Keyword.take(opts, [:data_dir]))
+
+  yields_for = Keyword.get(opts, :yields, &YieldSampling.draw/1)
+
+  overrides = overrides(params)
+
+  ctx = %{
+    overrides: overrides,
+    year_data: year_data,
+    simulated_yields: yields_for.(year_data.refineries_by_day),
+    solver_opts: Keyword.take(opts, [:timeout, :task_supervisor]),
+    min_year_ms: Keyword.get(opts, :min_year_ms, @default_min_year_ms),
+    alive_ids: Keyword.get(opts, :alive_ids, &default_alive_ids/1),
+    on_day: Keyword.get(opts, :on_day, fn _day -> :ok end),
+    burst: Keyword.get(opts, :burst_utilization_ratio, Problem.burst_utilization_ratio()),
+    sustainable:
+      Keyword.get(opts, :sustainable_utilization_ratio, Problem.sustainable_utilization_ratio()),
+    failure_pct: params.failure_pct,
+    closed_roads: Keyword.get(opts, :closed_roads, fn _day -> [] end),
+    on_fleet: Keyword.get(opts, :on_fleet, fn _fleet -> :ok end),
+    observe_deliveries: Keyword.get(opts, :observe_deliveries, false),
+    seed: seed,
+    seed_path: seed_path
+  }
+
+  ctx = Map.merge(ctx, %{forecast: forecast(ctx), days_after: days_after()})
+
+  with {:ok, days, lost_m3} <- run_days(ctx) do
+    {:ok,
+     %{
+       days: days,
+       months: months_from_days(days),
+       annual: year_coverage(summarize(days), lost_m3),
+       simulated_yields: ctx.simulated_yields
+     }}
+  end
+end
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+A função pública principal, apresentada no Código~\ref{cod:runner-run},
+recebe dois grupos de informações: \texttt{params} e \texttt{opts}. O
+primeiro contém os parâmetros da condição simulada, como os ajustes de
+demanda e as probabilidades de falha no transporte. O segundo
+configura a execução e inclui a semente aleatória, a função de
+disponibilidade das refinarias, os rendimentos e os limites de
+utilização, entre outros.
+
+A linha 6 carrega os dados utilizados ao longo do ano, incluindo as
+informações diárias de demanda e das refinarias. A linha 8 define como
+os rendimentos são obtidos. A função padrão sorteia o rendimento de
+cada refinaria dentro de seu intervalo histórico, mas esse
+comportamento pode ser substituído: no cenário de rendimento mínimo,
+por exemplo, a função fornecida fixa o resultado do ``sorteio'' no
+valor mínimo.
+
+As linhas 12 a 29 definem o mapa \texttt{ctx}, que reúne as
+configurações da execução e é consultado ao longo dela. O estado da
+simulação é mantido separadamente, em um mapa de estado descrito a
+seguir; parte desse estado reside também nos próprios processos das
+refinarias e dos comboios.
+
+O estado é inicializado conforme o Código~\ref{cod:runner-estado-inicial}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Inicialização do estado acumulado da simulação},
+  label={cod:runner-estado-inicial}
+]
+defp empty_year(ctx) do
+  %{
+    acc: [],
+    prior: :start,
+    planning_yield: ctx.year_data.national_average_yield,
+    gasoline_m3: 0.0,
+    petroleum_m3: 0.0,
+    carried_deficit: 0.0,
+    plant_catch_up: %{}
+  }
+end
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+Em seguida, o processamento diário atualiza e acumula esse estado,
+como mostra o Código~\ref{cod:runner-acumulador}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Processamento diário com acumulação do estado},
+  label={cod:runner-acumulador}
+]
+days
+|> Enum.with_index(1)
+|> Enum.reduce_while(empty_year(ctx), fn {day, index}, state ->
+  # ... processamento do dia ...
+end)
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+Ao final de cada dia, o estado é atualizado conforme o
+Código~\ref{cod:runner-atualizacao-estado}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Atualização do estado após a conclusão de um dia},
+  label={cod:runner-atualizacao-estado}
+]
+{:cont,
+ state
+ |> observe_yield(result)
+ |> Map.put(:acc, [result | state.acc])
+ |> Map.put(:prior, alive)
+ |> Map.put(:carried_deficit, carried_deficit)
+ |> Map.put(
+   :plant_catch_up,
+   plant_reaction(state.plant_catch_up, result)
+ )}
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+\subsection{Criação e encerramento de uma execução}
+
+A função \texttt{run\_days/1}, apresentada no
+Código~\ref{cod:runner-run-days}, delimita o ciclo de vida dos
+processos de uma execução.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Criação e encerramento dos processos de uma execução},
+  label={cod:runner-run-days}
+]
+defp run_days(ctx) do
+  run_id = make_ref()
+  fleet = Fleet.start(run_id, Catalog.ids(), ctx.observe_deliveries, ctx.seed, ctx.seed_path)
+  ctx.on_fleet.(fleet)
+
+  try do
+    walk_days(Map.put(ctx, :run_id, run_id))
+  after
+    Fleet.stop(fleet)
+  end
+end
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+Nesse contexto, \texttt{Fleet} não se refere à frota de comboios, mas
+ao conjunto de processos de uma execução: refinarias, supervisor de
+entregas e demais componentes. As linhas 6 a 10 garantem que esse
+conjunto seja encerrado ao final do processamento dos dias, de modo
+que nenhuma execução permaneça ativa consumindo recursos após
+concluída.
+
+Essa garantia é importante porque, para reduzir o tempo total, as 100
+execuções de cada cenário são realizadas em paralelo. Se os processos
+de execuções concluídas permanecessem ativos, haveria desperdício de
+recursos e risco de esgotar a memória da máquina hospedeira.
+
+\subsection{O ciclo diário da simulação}
+
+A primeira etapa de cada dia é o reconhecimento das chegadas de
+comboios e a consulta aos estoques, conforme o
+Código~\ref{cod:runner-preparacao-diaria}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Reconhecimento das chegadas e preparação das refinarias para o dia},
+  label={cod:runner-preparacao-diaria}
+]
+{present, landed, landed_by_region, landed_by_plant} =
+  Logistics.landed(ctx.alive_ids.(day), day, ctx.run_id)
+
+alive = MapSet.new(present)
+opening_by_id = opening_stock(ctx.run_id)
+open_plants(alive, ctx)
+rejoin_plants(state.prior, alive, ctx.run_id)
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+A função \texttt{Logistics.landed} retorna as refinarias que
+responderam à consulta (\texttt{present}) e o volume total recebido em
+comboios naquele dia (\texttt{landed}). Os outros dois valores
+discriminam esse volume por região e por refinaria e são utilizados no
+planejamento.
+
+O crédito das chegadas no estoque ocorre em um momento posterior ao
+seu reconhecimento: o volume esperado é informado ao planejador, mas
+só é creditado depois que o planejamento do dia é concluído com
+sucesso. Essa separação evita que a mesma chegada seja contada duas
+vezes pelo planejador.
+
+Por fim, \texttt{opening\_stock} consulta os estoques das refinarias e
+os organiza por identificador, enquanto \texttt{rejoin\_plants}
+compara as refinarias disponíveis com as do dia anterior para
+identificar aquelas que voltaram a operar e devem ser religadas, em
+regime de retomada gradual.
+
+Concluídas essas consultas, o \texttt{Runner} solicita o planejamento
+diário, conforme o Código~\ref{cod:runner-solve-day}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Solicitação do planejamento diário com as condições atuais da simulação},
+  label={cod:runner-solve-day}
+]
+solve_day(
+  day,
+  landed,
+  landed_by_region,
+  ctx,
+  alive,
+  state.planning_yield,
+  state.carried_deficit,
+  by_region(opening_by_id),
+  state.plant_catch_up
+)
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+O planejamento depende, portanto, da data, das chegadas, da
+disponibilidade das refinarias, do rendimento estimado, do déficit
+acumulado, dos estoques e da reação às diferenças entre a produção
+planejada e a realizada. No corpo de \texttt{solve\_day}, são obtidos
+os rendimentos e a demanda da data, selecionadas as refinarias
+disponíveis e definidos os limites operacionais. Com esses valores
+consolidados, a função constrói o problema, chama o solucionador e
+devolve o planejamento do dia, como mostra o
+Código~\ref{cod:runner-construcao-problema}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Construção e resolução do problema de otimização diário},
+  label={cod:runner-construcao-problema}
+]
+problem =
+  Problem.build(%{
+    date: Repository.day_key(day),
+    demand_m3: adjusted_demand(ctx.overrides, day, demand),
+    landed_m3: landed,
+    landed_by_region: landed_by_region,
+    carried_deficit_m3: carried_deficit,
+    reserve_m3: reserve(ctx, day, planning_yield),
+    stock_by_region: stock_by_region,
+    planning_yield: planning_yield,
+    refineries: refineries
+  })
+
+Result.from_solver(problem, Solver.solve(Problem.to_solver_input(problem), ctx.solver_opts))
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+O planejamento define quanto processar com base em um rendimento
+estimado a partir dos dias anteriores, mas o rendimento efetivo de
+cada dia é sorteado. Por isso, a \emph{produção planejada} e a
+\emph{produção realizada} geralmente diferem, e o rendimento estimado
+precisa ser atualizado ao final de cada dia, conforme o
+Código~\ref{cod:runner-atualizacao-rendimento}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Atualização do rendimento estimado com os volumes acumulados},
+  label={cod:runner-atualizacao-rendimento}
+]
+defp observe_yield(state, result) do
+  gasoline_m3 = state.gasoline_m3 + result.production_m3
+  petroleum_m3 = state.petroleum_m3 + result.total_petroleum_processed_m3
+
+  planning_yield =
+    if petroleum_m3 > 0.0, do: gasoline_m3 / petroleum_m3, else: state.planning_yield
+
+  %{
+    state
+    | gasoline_m3: gasoline_m3,
+      petroleum_m3: petroleum_m3,
+      planning_yield: planning_yield
+  }
+end
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+O rendimento estimado é calculado por:
+\begin{equation}
+\label{eq:rendimento-diario}
+\bar{R}_d
+=
+\frac{\text{gasolina produzida acumulada até } d-1}
+{\text{petróleo processado acumulado até } d-1},
+\end{equation}
+isto é, uma razão entre volumes acumulados, que corresponde a uma
+média dos rendimentos diários ponderada pelo volume processado. Trata-se
+de um rendimento nacional, único para todas as refinarias.
+
+Esse módulo também controla a utilização de cada refinaria. Quando uma
+refinaria produz abaixo do planejado, a diferença é acumulada como
+um saldo devedor, que a obriga a operar acima do piso de utilização
+nos dias seguintes e faz o parque como um todo reagir ao atraso. Saldos
+negativos, que corresponderiam a produção acima do planejado, são
+descartados pela expressão
+\texttt{max(0.0, owed + refinery.planned\_m3 - refinery.allocated\_m3)}.
+Assim, o foco permanece no atendimento da demanda, sem levar as
+refinarias a operar a $100\%$ durante todo o ano.
+
+Por fim, duas operações encerram o dia. A primeira é o crédito da
+produção realizada e das remessas recebidas, conforme o
+Código~\ref{cod:runner-creditos}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Crédito da produção realizada e das cargas recebidas},
+  label={cod:runner-creditos}
+]
+defp credit_gasoline(refineries, run_id) do
+  Enum.each(refineries, fn refinery ->
+    Plant.credit(refinery.id, refinery.allocated_m3, run_id)
+  end)
+end
+
+defp credit_landed(landed_by_plant, run_id) do
+  Enum.each(landed_by_plant, fn {id, volume} -> Plant.credit(id, volume, run_id) end)
+end
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+A segunda é o despacho de novos comboios, de acordo com os excedentes
+e déficits das refinarias, conforme o Código~\ref{cod:runner-despachos}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Acionamento dos despachos após os créditos nos estoques},
+  label={cod:runner-despachos}
+]
+credit_gasoline(result.refineries, ctx.run_id)
+credit_landed(landed_by_plant, ctx.run_id)
+
+{result, {_shipped, shipped_by_region}} =
+  Logistics.dispatch(
+    result,
+    day,
+    present,
+    ctx.run_id,
+    ctx.failure_pct,
+    closed_pairs(ctx, day),
+    landed_by_plant
+  )
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+Concluído o dia e coletadas as informações das refinarias e dos
+comboios, inicia-se o dia seguinte, até que os 365 dias do ano sejam
+simulados.\footnote{A exportação dos resultados para arquivos CSV é
+feita por outro módulo.}
+
+\section{O planejador e a função objetivo}
+
+O planejador se divide em duas partes. A primeira, em Elixir, prepara
+os dados do problema, chama o solucionador e converte seus resultados.
+A segunda, em Rust, formula o problema de otimização definido na
+Equação~\eqref{eq:daily-objective-function}, utilizando a biblioteca
+de modelagem \texttt{good\_lp}, e o resolve com o HiGHS.
+
+\subsection{O que o solucionador decide}
+
+A principal decisão é o volume diário de petróleo a ser processado por
+cada refinaria, $P_{i,d}$, em que $i$ indica a refinaria e $d$ o dia. O
+solucionador também calcula as variáveis auxiliares de falta e de
+sobra dos balanços regionais e nacional, que permitem representar
+situações em que a produção disponível fica abaixo ou acima da
+necessidade do planejamento. Entre as soluções que satisfazem as
+restrições, o solucionador busca a que minimiza a função objetivo, na
+qual a falta tem peso $1$ e a sobra e a utilização das refinarias têm
+peso $10^{-4}$. O solucionador não controla a demanda, a capacidade
+física nem o conjunto de refinarias disponíveis: ele apenas elabora um
+plano a partir dos dados recebidos.
+
+\subsection{Preparação dos limites operacionais}
+
+Antes da chamada ao código em Rust, o módulo \texttt{Problem} calcula
+os limites inferior e superior de processamento, conforme o
+Código~\ref{cod:solver-limites-processamento}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Preparação dos limites de processamento das refinarias},
+  label={cod:solver-limites-processamento}
+]
+defp apply_petroleum_limit(refinery) do
+  Map.put(refinery, :capacity_m3, campaign_petroleum(refinery, refinery.max_utilization_ratio))
+end
+
+defp apply_min_utilization(refinery) do
+  Map.put(refinery, :floor_m3, campaign_petroleum(refinery, refinery.min_utilization_ratio))
+end
+
+defp campaign_petroleum(refinery, utilization) do
+  max(utilization * refinery.processing_capacity_m3 - refinery.other_charges_m3, 0.0)
+end
+
+defp clamp_floor(refinery),
+  do: Map.update!(refinery, :floor_m3, &min(&1, refinery.capacity_m3))
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+O cálculo considera a capacidade de processamento, a utilização
+configurada e o volume de outras cargas. Com isso, o código em Rust
+recebe os limites $L_{i,d} \leq P_{i,d} \leq C_{i,d}$. A função
+\texttt{clamp\_floor} impede que o piso calculado ultrapasse o limite
+superior. Esses limites já incorporam os parâmetros operacionais
+enviados pelo \texttt{Runner}, incluindo a retomada gradual e a reação
+à produção abaixo do planejado.
+
+\subsection{Conversão da gasolina em petróleo equivalente}
+
+O solucionador decide o volume de petróleo, que é a entrada das
+refinarias, enquanto a demanda, os estoques e as chegadas são volumes
+de gasolina. Para compatibilizar as unidades, os volumes de gasolina
+são divididos pelo rendimento de planejamento, conforme o
+Código~\ref{cod:solver-entrada-regional}.
+
+\begin{lstlisting}[
+  style=elixir,
+  caption={Preparação dos balanços regionais em petróleo equivalente},
+  label={cod:solver-entrada-regional}
+]
+scale = problem.planning_yield
+
+regions =
+  Enum.map(Regions.ids(), fn region ->
+    stock = Map.get(problem.stock_by_region, region, 0.0)
+
+    %{
+      id: Atom.to_string(region),
+      demand: Regions.demand(problem.demand_m3, region) / scale,
+      landed: (Map.get(problem.landed_by_region, region, 0.0) + stock) / scale
+    }
+  end)
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+Ou seja, para um rendimento estimado $\bar{R}_d$ e uma demanda de
+gasolina $D$, o volume equivalente de petróleo é $D/\bar{R}_d$. O
+módulo \texttt{Solver}, em Elixir, limita-se a servir de interface com
+a NIF em Rust: gerencia a chamada nativa, seu resultado e as condições
+de erro, fazendo a ponte entre a simulação e o cálculo de otimização.
+
+\subsection{O solucionador em Rust: a função objetivo no código}
+
+A construção do modelo começa pela criação das variáveis de
+processamento, conforme o Código~\ref{cod:solver-variaveis}.
+
+\begin{lstlisting}[
+  style=rust,
+  caption={Criação das variáveis de processamento no modelo Rust},
+  label={cod:solver-variaveis}
+]
+let mut vars = ProblemVariables::new();
+
+let allocations: Vec<Variable> = input
+    .facilities
+    .iter()
+    .map(|facility| vars.add(variable().min(facility.floor).max(facility.capacity)))
+    .collect();
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+Esse trecho impõe os limites $L_{i,d} \leq P_{i,d} \leq C_{i,d}$. Como
+o modelo é de programação linear contínua, não há variáveis binárias
+ou inteiras, por exemplo, para decidir quantos comboios enviar ou se
+uma refinaria deve ser ligada; essas decisões cabem às camadas
+superiores do simulador.
+
+\begin{lstlisting}[
+  style=rust,
+  caption={Construção da penalização pela utilização normalizada},
+  label={cod:solver-objetivo-utilizacao}
+]
+let mut objective: Expression = input
+    .facilities
+    .iter()
+    .zip(&allocations)
+    .filter(|(facility, _)| facility.capacity > 0.0)
+    .map(|(facility, &allocation)| (UTILIZATION_WEIGHT / facility.capacity) * allocation)
+    .sum();
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+O Código~\ref{cod:solver-objetivo-utilizacao} constrói o termo
+$10^{-4} \sum_{i \in F_d,\, C_{i,d} > 0} P_{i,d}/C_{i,d}$. A função
+\texttt{zip}, na linha 4, associa cada refinaria à sua variável de
+processamento, e o filtro da linha 5 exclui as capacidades nulas da
+divisão. Essa razão mede a utilização em relação ao limite de petróleo
+preparado para o problema e não deve ser confundida com o \ac{FUT}
+apresentado nos resultados, que considera também as outras cargas e a
+capacidade total de processamento. Mantidos os demais termos,
+processar uma unidade adicional em uma refinaria de maior capacidade
+gera uma penalização menor nessa parcela. Isso não significa que a
+produção será sempre concentrada nas refinarias maiores, pois os
+pisos de processamento e os balanços regionais também restringem a
+solução.
+
+\begin{lstlisting}[
+  style=rust,
+  caption={Criação das variáveis auxiliares e da equação de balanço},
+  label={cod:solver-balanco}
+]
+let mut balance = |production: Expression, landed: f64, demand: f64| {
+    let deficit = vars.add(variable().min(0.0));
+    let excess = vars.add(variable().min(0.0));
+    objective += DEFICIT_WEIGHT * deficit + EXCESS_WEIGHT * excess;
+    constraint!(production + deficit + landed - excess == demand)
+};
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+Cada chamada à função de balanço do Código~\ref{cod:solver-balanco}
+cria duas variáveis não negativas, $u \geq 0$ e $E \geq 0$, adiciona
+seus termos à função objetivo e estabelece a restrição
+$\text{produção} + u + \text{disponibilidade prévia} - E =
+\text{necessidade}$.
+
+Os balanços regionais são construídos conforme o
+Código~\ref{cod:solver-balancos-regionais}.
+
+\begin{lstlisting}[
+  style=rust,
+  caption={Construção dos balanços regionais no modelo Rust},
+  label={cod:solver-balancos-regionais}
+]
+let mut constraints: Vec<_> = input
+    .regions
+    .iter()
+    .map(|region| {
+        let production = input
+            .facilities
+            .iter()
+            .zip(&allocations)
+            .filter(|(facility, _)| facility.region == region.id)
+            .map(|(_, &allocation)| allocation)
+            .sum();
+        balance(production, region.landed, region.demand)
+    })
+    .collect();
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+Para cada região, o somatório representa o processamento de suas
+refinarias, e todos os termos estão em petróleo equivalente. O código
+implementa, assim, a restrição
+\eqref{eq:balanco-regional-planejamento}:
+\begin{equation*}
+\sum_{i\in F_{r,d}} P_{i,d}
++ u_{r,d}
++ \frac{A_{r,d}+S_{r,d}}{\bar{R}_d}
+- E_{r,d}
+=
+\frac{D_{r,d}}{\bar{R}_d}.
+\end{equation*}
+
+Em seguida, o balanço nacional é incluído como restrição, conforme o
+Código~\ref{cod:solver-balanco-nacional}.
+
+\begin{lstlisting}[
+  style=rust,
+  caption={Inclusão do balanço nacional no modelo Rust},
+  label={cod:solver-balanco-nacional}
+]
+constraints.push(balance(
+    allocations.iter().sum(),
+    input.landed,
+    input.demand,
+));
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+Esse trecho implementa a restrição
+\eqref{eq:balanco-nacional-planejamento}:
+\begin{equation*}
+\sum_{i\in F_d} P_{i,d}
++ u_d
++ \frac{A_d}{\bar{R}_d}
+- E_d
+=
+\frac{\max\left(D_d+U_{d-1}+V_d-S_d,\;0\right)}{\bar{R}_d},
+\end{equation*}
+com a notação definida no Capítulo de Metodologia. O lado direito é
+calculado em Elixir antes da chamada ao solucionador e chega ao código
+em Rust como o parâmetro \texttt{input.demand}.
+
+Como já discutido, essas variáveis de falta pertencem a balanços
+diferentes, e sua soma na função objetivo não corresponde ao déficit
+físico apresentado nos resultados, que depende da produção e das
+entregas efetivamente realizadas. Com todas as restrições
+construídas, o modelo corresponde exatamente ao problema da
+Equação~\eqref{eq:daily-objective-function}.
+
+Resta, então, resolvê-lo com o HiGHS, conforme o
+Código~\ref{cod:solver-resolucao}.
+
+\begin{lstlisting}[
+  style=rust,
+  caption={Execução da minimização com as restrições e o limite de tempo},
+  label={cod:solver-resolucao}
+]
+let solution = vars
+    .minimise(objective)
+    .using(default_solver)
+    .with_time_limit(time_limit_secs)
+    .with_all(constraints)
+    .solve()
+    .map_err(|error| map_resolution_error(error, time_limit_secs))?;
+
+check_solution_status(solution.status(), time_limit_secs)?;
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+O projeto não fixa um algoritmo específico, como o simplex primal ou
+dual: a escolha do método fica a cargo do HiGHS. Com as 11 refinarias
+disponíveis e as quatro regiões modeladas, o problema tem 11 variáveis
+de processamento, 8 variáveis auxiliares dos balanços regionais e 2 do
+balanço nacional, totalizando 21 variáveis e cinco restrições de
+balanço.
+
+O código inclui tratamento para os erros possíveis do solucionador. No
+ambiente controlado em que as simulações foram executadas, nenhum
+desses erros ocorreu; caso ocorresse em algum dia, o \texttt{Runner}
+interromperia a simulação daquele ano.
+
+Por fim, os resultados são devolvidos ao Elixir, conforme o
+Código~\ref{cod:solver-retorno-alocacoes}.
+
+\begin{lstlisting}[
+  style=rust,
+  caption={Extração dos volumes de processamento calculados pelo solver},
+  label={cod:solver-retorno-alocacoes}
+]
+Ok(input
+    .facilities
+    .iter()
+    .zip(&allocations)
+    .map(|(facility, &allocation)| FacilityResult {
+        id: facility.id.clone(),
+        allocated: solution.value(allocation),
+    })
+    .collect())
+\end{lstlisting}
+{\footnotesize Fonte: Elaborado pelo autor.\par}
+
+Nesse retorno, \texttt{id} é o identificador da refinaria e
+\texttt{allocated}, o volume de petróleo a ser processado. Em resumo,
+o solucionador realiza uma otimização diária do processamento,
+sujeita aos balanços regionais e nacional e a uma reserva calculada
+externamente.
+
+\section{Extração e tratamento dos dados da ANP}
+
+Os dados utilizados foram obtidos das séries públicas da \ac{ANP} de
+processamento de petróleo, produção de derivados, vendas de
+combustíveis e capacidade nominal de refino. O script
+\texttt{data/scripts/download\_anp\_sources.py} faz o download dos
+quatro arquivos para \texttt{data/original}, preservando os arquivos
+existentes, salvo quando sua substituição é solicitada.
+
+O tratamento considera o ano de 2025, padroniza os identificadores das
+refinarias e organiza os dados mensais em \texttt{data/curated}. As
+vendas de gasolina C são convertidas em uma estimativa de demanda de
+gasolina A, descontando-se a fração de etanol anidro adotada no
+trabalho, e as capacidades, informadas em barris por dia, são
+convertidas em metros cúbicos por mês. O script
+\texttt{data/scripts/curate\_other\_charges.py} complementa os
+arquivos tratados: separa o petróleo nacional e o importado das outras
+cargas, verifica se sua soma confere com o processamento total e
+atualiza os rendimentos e o resumo histórico. As outras cargas ocupam
+capacidade e entram no cálculo do \ac{FUT}, mas ficam fora do
+denominador do rendimento de gasolina.
+
+Os arquivos resultantes fornecem demanda, capacidade, processamento e
+produção, com campos de proveniência que distinguem valores observados
+de valores derivados. A seleção das 11 refinarias e a conversão dos
+valores mensais em diários são feitas durante a leitura, pelo módulo
+\texttt{Data.Repository}, em Elixir. Assim, os scripts em Python
+realizam o download e parte do tratamento dos dados, e a preparação
+para uso diário é concluída pelo próprio simulador.
