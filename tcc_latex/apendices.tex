@@ -789,7 +789,7 @@ regions =
 {\footnotesize Fonte: Elaborado pelo autor.\par}
 
 Ou seja, para um rendimento estimado $\bar{R}_d$ e uma demanda de
-gasolina $D$, o volume equivalente de petróleo é $D/\bar{R}_d$. O
+gasolina $D$, o volume equivalente de petróleo é $\frac{D}{\bar{R}_d}$. O
 módulo \texttt{Solver}, em Elixir, limita-se a servir de interface com
 a NIF em Rust: gerencia a chamada nativa, seu resultado e as condições
 de erro, fazendo a ponte entre a simulação e o cálculo de otimização.
@@ -836,7 +836,7 @@ let mut objective: Expression = input
 {\footnotesize Fonte: Elaborado pelo autor.\par}
 
 O Código~\ref{cod:solver-objetivo-utilizacao} constrói o termo
-$10^{-4} \sum_{i \in F_d,\, C_{i,d} > 0} P_{i,d}/C_{i,d}$. A função
+$10^{-4} \sum_{i \in F_d,\, C_{i,d} > 0} \frac{P_{i,d}}{C_{i,d}}$. A função
 \texttt{zip}, na linha 4, associa cada refinaria à sua variável de
 processamento, e o filtro da linha 5 exclui as capacidades nulas da
 divisão. Essa razão mede a utilização em relação ao limite de petróleo

@@ -616,7 +616,7 @@ normaliza o processamento em relação ao teto de cada instalação.
 Mantidos os mesmos valores de falta e sobra e respeitadas as
 restrições, esse termo favorece soluções com menor soma das frações
 de utilização. Como o custo marginal de processamento nesse termo é
-$10^{-4}/C_{i,d}$, refinarias com teto maior recebem penalidade menor
+$\frac{10^{-4}}{C_{i,d}}$, refinarias com teto maior recebem penalidade menor
 por metro cúbico processado. A condição $C_{i,d}>0$ evita a divisão
 por zero.
 
@@ -626,8 +626,10 @@ Os pesos estabelecem uma preferência relativa entre os termos: a
 formulação não realiza otimizações sucessivas nem impõe uma
 prioridade lexicográfica estrita.
 
-% COMPLETAR: informar o solucionador e a biblioteca utilizados
-% (por exemplo, HiGHS via SciPy, PuLP + CBC), com versão.
+O problema de programação linear de cada dia foi formulado em Rust
+com a biblioteca \texttt{good\_lp}, versão 1.15.3, e resolvido pelo
+HiGHS, versão 1.15.0, por meio da interface Rust \texttt{highs},
+versão 2.4.0.
 
 As faltas e sobras dessa formulação referem-se ao planejamento
 diário. Os indicadores realizados são calculados posteriormente, na
@@ -657,9 +659,30 @@ $C_{i,d}$ são, respectivamente, o piso e o teto de processamento da
 refinaria $i$ no dia $d$. As variáveis de processamento são
 contínuas e expressas em metros cúbicos de petróleo.
 
-% COMPLETAR: explicitar como L e C são obtidos a partir do FUT,
-% por exemplo: L_{i,d} = 0,94 K_i e C_{i,d} = 1,00 K_i, em que K_i
-% é a carga de referência diária da refinaria i.
+Sejam $K_{i,d}$ a capacidade total de processamento da refinaria $i$
+no dia $d$ e $Q_{i,d}$ o volume de outras cargas no mesmo dia, ambos
+em metros cúbicos. Aplicam-se à capacidade total as frações mínima e
+máxima de utilização, $\alpha^{\min}_{i,d}$ e $\alpha^{\max}$, e
+descontam-se as outras cargas para obter os limites de processamento
+de petróleo.
+\begin{equation}
+\begin{aligned}
+C_{i,d} &= \max\left\{0,\alpha^{\max}K_{i,d}-Q_{i,d}\right\},\\
+L_{i,d} &= \min\left\{C_{i,d},
+  \max\left\{0,\alpha^{\min}_{i,d}K_{i,d}-Q_{i,d}\right\}\right\}.
+\end{aligned}
+\end{equation}
+
+Na referência, a fração máxima é $1{,}00$ e a fração mínima de base
+em operação normal é $0{,}94$. No cenário de variação do teto do FUT,
+a fração mínima de base em operação normal é limitada ao teto do
+cenário. Após uma parada, a fração mínima de base começa em $0{,}40$
+e aumenta gradualmente até o patamar de operação normal. Quando há
+um saldo acumulado de produção de gasolina abaixo da planejada, esse
+volume é convertido em petróleo equivalente pelo rendimento de
+planejamento $\bar{R}_d$ e dividido pela capacidade diária $K_{i,d}$.
+A fração resultante é somada à fração mínima de base, respeitando
+o teto de utilização.
 
 O balanço regional relaciona o processamento planejado às chegadas,
 aos estoques e à demanda de cada região:
@@ -712,13 +735,14 @@ Além dos balanços regionais, o modelo estabelece um balanço nacional:
 
 Na expressão \eqref{eq:balanco-nacional-planejamento}, $A_d$ é o
 volume total de gasolina recebido em remessas; $D_d$ é a demanda
-nacional do dia; $U_{d-1}$ é o déficit acumulado até o dia anterior;
-$V_d$ é a reserva planejada; e $S_d$ é o estoque nacional disponível.
+nacional do dia; $U_{d-1}$ é a soma dos déficits regionais do dia
+anterior; $V_d$ é a reserva planejada; e $S_d$ é o estoque nacional na
+abertura do dia $d$.
 Esses parâmetros são expressos em metros cúbicos de gasolina e
 convertidos em equivalentes de petróleo pelo rendimento de
 planejamento.
 
-O alvo nacional acrescenta à demanda diária o déficit acumulado e a
+O alvo nacional acrescenta à demanda diária o déficit do dia anterior e a
 reserva planejada, descontando o estoque disponível. A operação de
 máximo com zero impede que esse alvo assuma valor negativo quando o
 estoque supera as necessidades consideradas. Como todos os termos do
@@ -727,9 +751,40 @@ um parâmetro, e o modelo permanece linear. As chegadas de remessas
 aparecem no lado esquerdo da igualdade como recursos disponíveis para
 atender ao alvo.
 
-% COMPLETAR: como V_d é definida (fração da demanda? dias de
-% cobertura?) e como U_d e S_d são atualizados de um dia para o
-% outro na simulação.
+A reserva $V_d$ é o estoque nacional que o planejador procura
+formar ao fim do dia $d$ para cobrir insuficiências previstas nos
+dias seguintes. Seja $\widehat C_t$ a soma dos tetos de processamento
+de petróleo das refinarias do catálogo no dia futuro $t$, calculada
+com o teto de utilização do cenário e sem considerar as paradas.
+A produção máxima estimada de gasolina para esse dia é
+$\widehat C_t\,\bar{R}_d$, usando o rendimento de planejamento
+disponível no dia $d$. A reserva é calculada do último dia do ano
+para trás, com $t=365,\ldots,d+1$.
+\begin{equation}
+\begin{aligned}
+W_{365} &= 0,\\
+W_{t-1} &= \max\left\{W_t + D_t - \widehat C_t\,\bar{R}_d,\;0\right\},\\
+V_d &= W_d.
+\end{aligned}
+\end{equation}
+
+Para atualizar o déficit e o estoque, sejam $G_{r,d}$ a produção
+realizada de gasolina na região $r$ e $X_{r,d}$ o volume despachado
+pela região no dia $d$. O volume disponível para atender à demanda
+regional é $S_{r,d}+G_{r,d}+A_{r,d}-X_{r,d}$. Ao fim do dia, a soma
+das faltas regionais torna-se o déficit levado para o planejamento
+do dia seguinte, e a soma dos estoques remanescentes após o
+atendimento regional forma o estoque nacional de abertura.
+\begin{equation}
+\begin{aligned}
+U_d &= \sum_{r\in\mathcal{R}}
+  \max\left\{D_{r,d}-S_{r,d}-G_{r,d}-A_{r,d}+X_{r,d},\;0\right\},\\
+S_{d+1} &= \sum_{r\in\mathcal{R}}
+  \max\left\{S_{r,d}+G_{r,d}+A_{r,d}-X_{r,d}-D_{r,d},\;0\right\}.
+\end{aligned}
+\end{equation}
+A simulação começa com $U_0=0$ e $S_1=0$. A cada dia, $U_d$ é
+recalculado com as faltas daquele dia.
 
 Os balanços regional e nacional são satisfeitos simultaneamente. O
 primeiro representa a distribuição dos recursos frente às demandas
@@ -828,19 +883,48 @@ a demanda de gasolina A foi obtida descontando-se essa fração das
 vendas mensais de gasolina C. Essa demanda é comparada à produção
 observada em 2025 nas 11 refinarias consideradas.
 
-% COMPLETAR: tabela com as 11 refinarias (sigla, operadora, região,
-% carga de referência e produção de gasolina A em 2025).
+A Tabela~\ref{tab-refinarias-dados-2025} identifica as refinarias
+incluídas no modelo e as respectivas operadoras em 2025
+\cite{petrobras-form20f2025,atem-ream2025,acelen-sustentabilidade2025,brava-resultados3t25}.
+A carga de referência corresponde à capacidade nominal de refino
+em 31 de dezembro de 2025, adotada como base para calcular a capacidade
+diária no modelo. A produção histórica corresponde à soma dos volumes
+mensais de gasolina A registrados no ano para cada refinaria.
+
+\begin{table}[htb]
+\centering
+\ABNTEXfontereduzida
+\caption[Capacidade e produção das refinarias em 2025]{Operadoras, carga de referência e produção observada de gasolina A das refinarias consideradas em 2025.}
+\label{tab-refinarias-dados-2025}
+\begin{tabular}{@{}lllrr@{}}
+\hline
+\textbf{Sigla} & \textbf{Operadora} & \textbf{Região (UF)} &
+\shortstack[r]{\textbf{Carga de referência}\\(barris/dia)} &
+\shortstack[r]{\textbf{Produção de gasolina A}\\($\mathrm{m^3}$ em 2025)}\\
+\hline
+REAM & Grupo Atem & Norte (AM) & 45\,916 & 341\,136\\
+RECAP & Petrobras & Sudeste (SP) & 62\,898 & 1\,195\,598\\
+REDUC & Petrobras & Sudeste (RJ) & 251\,592 & 2\,362\,490\\
+REFAP & Petrobras & Sul (RS) & 220\,143 & 2\,735\,916\\
+REFMAT & Acelen & Nordeste (BA) & 377\,388 & 3\,412\,644\\
+REGAP & Petrobras & Sudeste (MG) & 166\,051 & 2\,390\,660\\
+REPAR & Petrobras & Sul (PR) & 213\,854 & 4\,020\,365\\
+REPLAN & Petrobras & Sudeste (SP) & 433\,996 & 6\,111\,695\\
+REVAP & Petrobras & Sudeste (SP) & 251\,592 & 2\,948\,704\\
+RPBC & Petrobras & Sudeste (SP) & 179\,184 & 2\,729\,168\\
+RPCC & Brava Energia & Nordeste (RN) & 44\,658 & 2\,553\\
+\hline
+\end{tabular}
+\legend{Fonte: Elaborado pelo autor com dados da ANP \cite{anp-refino2025,anp-producao-refinarias2025}.}
+\end{table}
 
 O modelo adota as seguintes hipóteses:
 \begin{itemize}
     \item \textbf{Operação das refinarias com produção interrompida.}
-    A \ac{REAM} e a \ac{RPCC} registraram rendimento nulo de gasolina
-    em parte de 2025. Como o objetivo do trabalho é avaliar o
-    potencial da capacidade instalada sob planejamento, considera-se
-    que essas refinarias operam normalmente. A \ac{REAM} utiliza o
-    rendimento nacional de $26{,}85\%$ em todos os dias; na \ac{RPCC},
-    os dias com rendimento nulo recebem o rendimento nacional, e os
-    rendimentos positivos observados são mantidos.
+    Como o objetivo é avaliar o potencial da capacidade instalada sob
+    planejamento, a \ac{REAM} e a \ac{RPCC} são consideradas disponíveis
+    na referência. A regra de substituição de rendimentos nulos aplica-se
+    a essas refinarias conforme descrito a seguir.
 
     \item \textbf{Disponibilidade.} Todas as refinarias permanecem
     disponíveis durante o ano inteiro, exceto nos cenários que
@@ -870,14 +954,18 @@ O modelo adota as seguintes hipóteses:
     gasolina C observadas em 2025.
 \end{itemize}
 
-% VERIFICAR: transporte rodoviário a partir de Manaus. A REAM não
-% tem ligação rodoviária regular com o restante do país (o
-% abastecimento é fluvial). Rotas como REAM–REPLAN por caminhão
-% precisam de justificativa ou de outro modal no modelo.
-
-% COMPLETAR: distribuições usadas nos sorteios (rendimento: de onde
-% vêm os limites? uniforme? empírica mensal?; falhas: uniforme entre
-% 1% e 5%?).
+Para cada refinaria, os rendimentos históricos mensais são calculados
+dividindo a produção de gasolina A pelo volume de petróleo processado.
+São descartados os meses sem processamento de petróleo e os
+rendimentos superiores a $100\%$. A cada dia simulado, sorteia-se
+com igual probabilidade uma das observações restantes da própria
+refinaria. Assim, o sorteio é discreto e usa a distribuição empírica
+dos valores mensais de 2025, incluindo rendimentos nulos. Quando o
+valor sorteado é nulo ou a lista está vazia, usa-se o rendimento
+nacional médio de aproximadamente $26{,}85\%$. Na \ac{REAM}, as
+observações válidas são nulas, e essa substituição ocorre em todos
+os dias. Na \ac{RPCC}, a substituição ocorre quando a observação
+sorteada é nula.
 
 \section{Indicadores}
 
@@ -915,7 +1003,14 @@ Produção ($10^6\,\mathrm{m^3}$) &
 Volume total de gasolina A produzido pelas refinarias no ano.\\
 \hline
 \ac{FUT} (\%) &
-Fator de utilização total médio das 11 refinarias.\\
+Razão entre a carga total processada e a capacidade nominal acumulada
+no ano para as 11 refinarias, expressa em porcentagem.
+\[
+100\times
+\frac{\sum_{i,d}\left(P_{i,d}+Q_{i,d}\right)}
+     {\sum_{i,d}K_{i,d}}
+\]
+A carga total inclui petróleo e outras cargas processadas.\\
 \hline
 Perdas ($10^6\,\mathrm{m^3}$) &
 Volume perdido em comboios com falha de entrega.\\
@@ -924,8 +1019,22 @@ Volume perdido em comboios com falha de entrega.\\
 \legend{Fonte: Elaborado pelo autor.}
 \end{table}
 
-% VERIFICAR: definir "gasolina disponível" e "oferta regional"
-% (produção - perdas + saldo de remessas + estoque inicial?).
+Para o cálculo da cobertura nacional, a gasolina disponível no ano é
+dada por
+\[
+G_{\mathrm{disp}} = G_{\mathrm{prod}} - G_{\mathrm{perd}},
+\]
+em que $G_{\mathrm{prod}}$ é a produção anual de gasolina A e
+$G_{\mathrm{perd}}$ é o volume perdido no transporte.
+
+Para o cálculo da cobertura efetiva, a oferta anual da região $r$ é
+dada por
+\[
+O_r = G_r + A_r - S_r,
+\]
+em que $G_r$ é a produção local, $A_r$ é o volume de remessas que
+chegaram à região e $S_r$ é o volume de remessas despachadas a partir
+dela. Todos os volumes são expressos em $\mathrm{m}^3$.
 
 Além desses, são registrados os seguintes indicadores complementares:
 \begin{itemize}
@@ -996,12 +1105,10 @@ cenário de referência e oito cenários adversos.
 
 \subsection{Cenário 1 -- Rendimento mínimo}
 
-Todas as refinarias operam com o rendimento mínimo $R_{i,d}$ em todas
-as execuções, representando o pior caso de rendimento ao longo de
-todo o ano.
-
-% VERIFICAR: "mínimo" de quê? Mínimo mensal observado em 2025 por
-% refinaria, ou limite inferior da distribuição de sorteio?
+Em todas as execuções desse cenário, $R_{i,d}$ é fixado no menor
+rendimento mensal positivo válido de 2025 da refinaria $i$. Caso a
+refinaria não possua rendimento positivo válido, utiliza-se a média
+nacional de aproximadamente $26{,}85\%$.
 
 \subsection{Cenário 2 -- Paradas produtivas}
 
@@ -1014,9 +1121,10 @@ refinarias com maior produção de gasolina A em 2025:
     \item \ac{REVAP}: $2{,}9\times10^6\,\mathrm{m^3}$.
 \end{itemize}
 
-% VERIFICAR: como as duas refinarias e o mês de início são
-% escolhidos (sorteados a cada execução? fixos?). As paradas são
-% simultâneas?
+Em cada execução, sorteiam-se duas das quatro refinarias sem reposição,
+e o mês de início é sorteado uniformemente entre janeiro e outubro.
+As duas refinarias ficam indisponíveis simultaneamente durante o mesmo
+período de três meses consecutivos.
 
 \subsection{Cenário 3 -- Referência}
 
@@ -1031,11 +1139,10 @@ todos os dias do ano.
 
 \subsection{Cenário 5 -- Demanda mensal variável}
 
-Variação do choque de demanda: para cada mês, sorteia-se um ajuste
-entre $-1\%$ e $+15\%$, aplicado a todos os dias do mês. Os ajustes
-não se acumulam de um mês para o outro.
-
-% VERIFICAR: distribuição do sorteio (uniforme?).
+Em cada execução, sorteia-se, de forma independente para cada mês,
+um ajuste percentual de uma distribuição uniforme discreta entre
+$-1\%$ e $+15\%$, em passos de um ponto percentual. O mesmo ajuste é
+aplicado à demanda-base de todos os dias daquele mês.
 
 \subsection{Cenário 6 -- Manutenção escalonada}
 
@@ -1051,22 +1158,26 @@ As taxas de falha de entrega, que nos demais cenários ficam entre
 $1\%$ e $5\%$ por rota, são elevadas para valores entre $41\%$ e
 $100\%$.
 
-% VERIFICAR: distribuição do sorteio. Rotas com 100% de falha
-% equivalem a rotas bloqueadas durante todo o ano.
+Quando a taxa de falha de uma rota é de $100\%$, cada remessa
+despachada por ela é perdida integralmente, e seu volume é abatido do
+estoque da refinaria de origem. Já o bloqueio de uma rota impede o
+despacho por ela. Nesse caso, a refinaria tenta enviar a carga por outra
+rota disponível ou, se o envio não for possível, mantém o volume em
+estoque.
 
 \subsection{Cenário 8 -- Rotas bloqueadas}
 
-O bloqueio atinge as rotas de maior volume. Em uma execução da
-referência, apenas 28 das 66 rotas possíveis recebem comboios, e seis
-delas concentram cerca de $82\%$ do volume transportado:
-\ac{REAM}--\ac{REPLAN}, \ac{REFMAT}--\ac{REPLAN}, \ac{REAM}--\ac{REPAR},
-\ac{REFMAT}--\ac{REPAR}, \ac{REAM}--\ac{REFAP} e \ac{REFAP}--\ac{REFMAT}.
-Cada execução sorteia duas dessas seis rotas e as bloqueia, nos dois
-sentidos, por dois meses consecutivos.
-
-% VERIFICAR: 66 = C(12,2), o número de pares entre 12 nós. Com 11
-% refinarias, seriam C(11,2) = 55 pares. Há um 12º nó (terminal,
-% base de distribuição)? Ajustar o número ou explicar.
+O catálogo de distâncias cobre os $\binom{11}{2} = 55$ pares de
+refinarias. As remessas são feitas entre regiões distintas, o que
+corresponde a 38 ligações potenciais
+(Tabela~\ref{tab-rotas-potenciais}). O cenário usa uma lista fixa
+de seis rotas candidatas ao bloqueio: \ac{REAM}--\ac{REPLAN},
+\ac{REFMAT}--\ac{REPLAN}, \ac{REAM}--\ac{REPAR},
+\ac{REFMAT}--\ac{REPAR}, \ac{REAM}--\ac{REFAP} e
+\ac{REFAP}--\ac{REFMAT}. Em cada execução, sorteiam-se duas rotas
+distintas dessa lista e o mês inicial, entre janeiro e novembro.
+As duas rotas ficam bloqueadas em ambos os sentidos durante os
+mesmos dois meses consecutivos.
 
 \subsection{Cenário 9 -- Variação do teto de \ac{FUT}}
 
@@ -1128,7 +1239,7 @@ bilateral: admite diferença em qualquer sentido.
 
 A estatística de teste é:
 \begin{equation}
-t_{\text{calc}} = \frac{\bar{d}}{s_d/\sqrt{n}},
+t_{\text{calc}} = \frac{\bar{d}}{\frac{s_d}{\sqrt{n}}},
 \end{equation}
 em que $\bar{d}$ e $s_d$ são a média e o desvio padrão das diferenças
 pareadas. Assim, $t_{\text{calc}}$ expressa a distância entre a
@@ -1144,11 +1255,17 @@ em que $f_{n-1}$ é a densidade da distribuição t com $n-1$ graus de
 liberdade. Para $n = 10$, $t_{\text{crít}} \approx 2{,}262$; para
 $n = 100$, $t_{\text{crít}} \approx 1{,}984$.
 
-% VERIFICAR: com n = 10, o teste depende mais da hipótese de
-% normalidade das diferenças; vale mencionar. Se algum indicador
-% tiver s_d = 0 (por exemplo, cobertura de 100% em todas as
-% execuções), t não é definido: informar como esses casos são
-% tratados.
+Com $n = 10$ por nível do Cenário~9, o teste é mais sensível a
+desvios da normalidade das diferenças pareadas. O teste de
+Shapiro--Wilk é usado como diagnóstico, e o teste t pareado é
+mantido como método de comparação quando a estatística é estimável.
+
+Quando as diferenças pareadas são constantes dentro da tolerância
+numérica, a diferença média observada é apresentada de forma
+descritiva. A estatística t, o intervalo de confiança da diferença
+média e os valores $p$ bruto e ajustado ficam sem estimativa. Essas
+comparações continuam contando para o total de 221 comparações
+planejadas no ajuste de Holm.
 
 \subsection{Valor \texorpdfstring{$p$}{p} bruto}
 
