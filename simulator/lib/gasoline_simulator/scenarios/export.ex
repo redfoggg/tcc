@@ -31,7 +31,8 @@ defmodule GasolineSimulator.Scenarios.Export do
     :plant_stock_m3,
     :lost_m3,
     :csv_path,
-    :note
+    :note,
+    :regional_demand_basis
   ]
 
   @detail [
@@ -215,7 +216,8 @@ defmodule GasolineSimulator.Scenarios.Export do
       availability: instance.meta.availability,
       fut_lock: instance.meta.fut_lock,
       offline_refineries: instance.meta.offline_refineries,
-      offline_months: instance.meta.offline_months
+      offline_months: instance.meta.offline_months,
+      regional_demand_basis: "anp_2025_sales"
     }
   end
 

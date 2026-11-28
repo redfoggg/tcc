@@ -31,12 +31,13 @@ defmodule GasolineSimulator.Refineries.Logistics do
         run_id,
         failure_pct,
         closed_roads,
-        landed_by_plant
+        landed_by_plant,
+        receiving_only \\ []
       ) do
     shipped =
       result.refineries
       |> Enum.filter(&(&1.id in present))
-      |> regional_reliefs(result.demand_m3, run_id, landed_by_plant)
+      |> regional_reliefs(receiving_only, result.demand_m3, run_id, landed_by_plant)
       |> Enum.reduce({0.0, %{}}, fn {origin, volume, destinations}, {total, by_region} ->
         sent = place({origin, volume, destinations}, day, run_id, failure_pct, closed_roads)
         region = Regions.of_plant(origin)
@@ -73,12 +74,14 @@ defmodule GasolineSimulator.Refineries.Logistics do
     end
   end
 
-  defp regional_reliefs(refineries, demand_m3, run_id, landed_by_plant) do
+  defp regional_reliefs(refineries, receiving_only, demand_m3, run_id, landed_by_plant) do
     grouped = Enum.group_by(refineries, &Regions.of_plant(&1.id))
+    terminals_by_region = Enum.group_by(receiving_only, &Regions.of_plant(&1.id))
 
     {supplies, needs} =
       Enum.reduce(Regions.ids(), {[], []}, fn region, {supplies, needs} ->
         plants = Map.get(grouped, region, [])
+        receivers = plants ++ Map.get(terminals_by_region, region, [])
         held = Enum.sum_by(plants, &on_hand(&1.id, run_id))
         arrived = Enum.sum_by(plants, &Map.get(landed_by_plant, &1.id, 0.0))
         local = max(held - arrived, 0.0)
@@ -86,11 +89,11 @@ defmodule GasolineSimulator.Refineries.Logistics do
         demand = Regions.demand(demand_m3, region)
 
         cond do
-          plants == [] ->
+          receivers == [] ->
             {supplies, needs}
 
           refined < demand ->
-            {supplies, needs ++ shares(plants, demand - refined, & &1.processing_capacity_m3)}
+            {supplies, needs ++ shares(receivers, demand - refined, & &1.processing_capacity_m3)}
 
           local > demand ->
             {supplies ++ shares(plants, local - demand, &on_hand(&1.id, run_id)), needs}

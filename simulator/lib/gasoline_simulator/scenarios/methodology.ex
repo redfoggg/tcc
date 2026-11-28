@@ -1,5 +1,6 @@
 defmodule GasolineSimulator.Scenarios.Methodology do
   alias GasolineSimulator.Data.Catalog
+  alias GasolineSimulator.Data.Regions
   alias GasolineSimulator.Data.Repository
   alias GasolineSimulator.Refineries.Distances
   alias GasolineSimulator.Scenarios.Export
@@ -13,6 +14,7 @@ defmodule GasolineSimulator.Scenarios.Methodology do
   @productive_count 4
   @outage_count 2
   @outage_months 3
+  @historical_yield_refineries ["REAM", "RPCC"]
   @blocked_roads 2
   @main_roads [
     {"REAM", "REPLAN"},
@@ -27,6 +29,7 @@ defmodule GasolineSimulator.Scenarios.Methodology do
 
   def scenarios do
     [
+      scenario("referencia", "Referência", :sample, 0.0, :all),
       scenario("rendimento_minimo", "Rendimento mínimo", :minimum, 0.0, :all),
       scenario(
         "paradas_produtivas",
@@ -35,7 +38,6 @@ defmodule GasolineSimulator.Scenarios.Methodology do
         0.0,
         :top_pair
       ),
-      scenario("referencia", "Referência", :sample, 0.0, :all),
       scenario("choque_demanda", "Choque de demanda", :sample, 15.0, :all),
       scenario(
         "demanda_mensal",
@@ -68,7 +70,14 @@ defmodule GasolineSimulator.Scenarios.Methodology do
         :band,
         :block
       ),
-      scenario("mobilidade_fut", "Mobilidade do FUT", :sample, 0.0, :all, :mobile)
+      scenario("mobilidade_fut", "Mobilidade do FUT", :sample, 0.0, :all, :mobile),
+      scenario(
+        "ream_rpcc_historico",
+        "REAM e RPCC com rendimentos históricos",
+        :ream_rpcc_historical,
+        0.0,
+        :ream_rpcc_historical
+      )
     ]
   end
 
@@ -81,8 +90,22 @@ defmodule GasolineSimulator.Scenarios.Methodology do
       seed: seed,
       most_productive: most_productive(Repository.annual_gasoline_m3()),
       route_rates: Map.new(1..@runs, &{&1, road_rates(1, 5)}),
-      yields: Map.new(1..@runs, &{&1, YieldSampling.draw(refineries_by_day)})
+      yields: Map.new(1..@runs, &{&1, YieldSampling.draw(refineries_by_day)}),
+      historical_yields_by_month: historical_yields_by_month(refineries_by_day)
     }
+  end
+
+  defp historical_yields_by_month(refineries_by_day) do
+    refineries_by_day
+    |> Enum.filter(fn {day, _refineries} -> day.day == 1 end)
+    |> Map.new(fn {day, refineries} ->
+      observed =
+        refineries
+        |> Enum.filter(&(&1.id in @historical_yield_refineries))
+        |> Map.new(&{&1.id, &1.observed_monthly_yield})
+
+      {day.month, observed}
+    end)
   end
 
   defp most_productive(production) do
@@ -107,6 +130,7 @@ defmodule GasolineSimulator.Scenarios.Methodology do
       },
       yields: yield_fun(scenario.yield_mode, context),
       alive_ids: alive_ids,
+      receive_when_offline_ids: receive_when_offline_ids(scenario.availability),
       burst: limits.burst,
       sustainable: limits.sustainable,
       closed_roads: closure.closed_roads,
@@ -126,7 +150,9 @@ defmodule GasolineSimulator.Scenarios.Methodology do
     scenarios = scenarios()
     scenario_count = length(scenarios)
 
-    File.mkdir_p!(output_dir)
+    File.mkdir_p!(Path.dirname(output_dir))
+    File.mkdir!(output_dir)
+    Regions.write_study_input!(output_dir)
     Export.open_manifest(output_dir)
 
     study_context = context(seed)
@@ -169,6 +195,7 @@ defmodule GasolineSimulator.Scenarios.Methodology do
   defp progress(job, scenario_count, completed) do
     %{
       scenario_id: job.scenario.id,
+      scenario_name: job.scenario.name,
       scenario_index: job.index,
       scenario_count: scenario_count,
       run: job.run,
@@ -184,6 +211,7 @@ defmodule GasolineSimulator.Scenarios.Methodology do
       min_year_ms: 0,
       yields: instance.yields,
       alive_ids: instance.alive_ids,
+      receive_when_offline_ids: instance.receive_when_offline_ids,
       burst_utilization_ratio: instance.burst,
       sustainable_utilization_ratio: instance.sustainable,
       closed_roads: instance.closed_roads
@@ -280,7 +308,20 @@ defmodule GasolineSimulator.Scenarios.Methodology do
     fn _data -> drawn end
   end
 
+  defp yield_fun(:ream_rpcc_historical, context) do
+    drawn = Map.fetch!(context.yields, context.run)
+
+    fn _data ->
+      Map.new(drawn, fn {day, yields} ->
+        {day, Map.merge(yields, Map.fetch!(context.historical_yields_by_month, day.month))}
+      end)
+    end
+  end
+
   defp yield_fun(:minimum, _context), do: fn data -> YieldSampling.bound(data, :min) end
+
+  defp receive_when_offline_ids(:ream_rpcc_historical), do: @historical_yield_refineries
+  defp receive_when_offline_ids(_availability), do: []
 
   defp availability(:all, _context) do
     {fn _day -> Catalog.ids() end, blank_availability("all")}
@@ -296,6 +337,31 @@ defmodule GasolineSimulator.Scenarios.Methodology do
        label: "top_pair",
        offline_refineries: Enum.join(ids, "|"),
        offline_months: Enum.join(months, "|")
+     }}
+  end
+
+  defp availability(:ream_rpcc_historical, context) do
+    outages =
+      for month <- 1..12,
+          observed = Map.fetch!(context.historical_yields_by_month, month),
+          ids =
+            Enum.filter(@historical_yield_refineries, &(Map.fetch!(observed, &1) in [nil, 0.0])),
+          ids != [] do
+        {month, ids}
+      end
+
+    offline_by_month = Map.new(outages)
+    alive_ids = fn day -> Catalog.ids() -- Map.get(offline_by_month, day.month, []) end
+
+    schedule =
+      Enum.map_join(outages, "|", fn {month, ids} -> "#{month}:#{Enum.join(ids, "+")}" end)
+
+    {alive_ids,
+     %{
+       label: "ream_rpcc_historical",
+       offline_refineries: schedule,
+       offline_months:
+         Enum.map_join(outages, "|", fn {month, _ids} -> Integer.to_string(month) end)
      }}
   end
 

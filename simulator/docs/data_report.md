@@ -32,11 +32,26 @@ destilação, estão em `docs/other_charges.md`.
 | `anp_2025_gasoline_a_production_by_refinery_monthly.csv` | Gasolina A produzida por refinaria e mês. Base dos rendimentos sorteados e do Histórico |
 | `anp_2025_derivative_yields_by_refinery_monthly.csv` | Variação histórica de rendimento por produto. Só documentação |
 | `historical_2025_summary.json` | Painel Histórico 2025 |
+| `anp_2025_regional_gasoline_c_sales.json` | Vendas anuais por região do modelo para calcular os pesos da demanda |
 
 O rendimento sorteado de cada refinaria é a gasolina A do mês dividida
 pelo petróleo do mês. O plano não usa esse sorteio nem o CSV de
 rendimentos derivados. `data/scripts/curate_other_charges.py` grava o
 corte entre petróleo e outras cargas.
+
+## Vendas regionais de gasolina C
+
+Os volumes de 2025 vêm da [Tabela 3.5 do Anuário 2026 da ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/anuario-estatistico-2026/secao-3/anuario-2026-dados_abertos-tabela3-5.csv/view).
+As 27 unidades da Federação foram agrupadas conforme as quatro regiões
+do modelo. A tabela publica volumes em milhares de metros cúbicos.
+O arquivo curado armazena os totais em litros inteiros para conservar
+a precisão da fonte. O total nacional é de 46.654.284.551 litros.
+O bloco Sudeste inclui os 4.023.335.152 litros do Centro-Oeste.
+
+O simulador e a análise validam o ano, o conjunto de regiões, volumes
+inteiros positivos e a conciliação com o total nacional. Cada nova
+bateria grava uma cópia do arquivo de entrada. A análise inclui essa
+cópia na verificação de integridade dos insumos.
 
 ## Categorias dos dados
 
@@ -58,6 +73,4 @@ nela. Os brutos em `data/original/` ainda a listam, e o `Repository`
 ignora qualquer código fora do catálogo.
 
 `logistics_data.csv` e `logistics_data_only_gasoline_2025.csv` são preço
-médio de distribuição e nenhum código os lê. Vendas por região não foram
-curadas. A demanda nacional é dividida pela população do Censo 2022, como
-descrito em `docs/data_transformations.md`.
+médio de distribuição e nenhum código os lê.

@@ -1,0 +1,11 @@
+{
+  "year": 2025,
+  "source_url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/anuario-estatistico-2026/secao-3/anuario-2026-dados_abertos-tabela3-5.csv/view",
+  "national_sales_liters": 46654284551,
+  "sales_liters": {
+    "north": 3604349790,
+    "northeast": 10068172132,
+    "southeast": 22410809021,
+    "south": 10570953608
+  }
+}

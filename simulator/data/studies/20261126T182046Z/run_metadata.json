@@ -1,0 +1,20 @@
+{
+  "study": "20261126T182046Z",
+  "seed": 657716052,
+  "planned_runs": 1000,
+  "base_git_commit": "17ee96e786a1ceedda736bc6f06855b8a56b8caf",
+  "implementation_patch": "implementation.patch",
+  "implementation_patch_sha256": "4c8f1ab7e957b85ce2c6f93a0a08fb4711b407ab00789ea0cc3d9575f659c2a5",
+  "regional_demand_source": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/anuario-estatistico-2026/secao-3/anuario-2026-dados_abertos-tabela3-5.csv/view",
+  "regional_demand_year": 2025,
+  "input_sha256": {
+    "simulator/data/curated/anp_2025_demand_proxy_national_monthly.csv": "3e7e8edf087fac0763e18b25dcefb3179d36d306d9ee71c02139e43bf3272070",
+    "simulator/data/curated/anp_2025_refinery_capacity_monthly.csv": "14d85b4decb29bd38119bcca91f2b9b6c4bd83e834a86abf0a3a9cc8fc1d7a89",
+    "simulator/data/curated/anp_2025_gasoline_a_production_by_refinery_monthly.csv": "264f05a53293a6d9a8be28aa1d1b8bd8aee96715bbff7e12b40c971b69357f5a",
+    "simulator/data/curated/historical_2025_summary.json": "f501eb78fc40a050da7b021564875a011eeb5946e808fe457dea00253a4032a5",
+    "simulator/data/studies/20261126T182046Z/anp_2025_regional_gasoline_c_sales.json": "da7bbdb31bc0cd8a85872663c3e5f58d18de43d3bed0198571bc1d530ce34ecc",
+    "simulator/priv/native/gasoline_solver.so": "1c9947063ba9f029873bc3db45b7286cd4a0df6ada05d8f791af30513491f336"
+  },
+  "elixir_and_otp": "Erlang/OTP 29 [erts-17.1.1] [source] [64-bit] [smp:14:14] [ds:14:14:10] [async-threads:1] [jit] [dtrace]\n\nElixir 1.20.5 (compiled with Erlang/OTP 29)",
+  "study_setting": "REAM and RPCC can receive gasoline in months without refining in scenario 10"
+}

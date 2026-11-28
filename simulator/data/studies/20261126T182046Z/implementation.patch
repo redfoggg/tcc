@@ -1,0 +1,986 @@
+diff --git a/simulator/data/scripts/analyze_study.py b/simulator/data/scripts/analyze_study.py
+index 48545f9..ec578df 100644
+--- a/simulator/data/scripts/analyze_study.py
++++ b/simulator/data/scripts/analyze_study.py
+@@ -18,6 +18,7 @@ HISTORICAL = ROOT / "data" / "curated" / "historical_2025_summary.json"
+ PRODUCTION = ROOT / "data" / "curated" / "anp_2025_gasoline_a_production_by_refinery_monthly.csv"
+ REFERENCE = "referencia"
+ CEILING = "mobilidade_fut"
++REGIONAL_SALES_FILENAME = "anp_2025_regional_gasoline_c_sales.json"
+ CEILING_METRICS = (
+     "annual_fut_pct",
+     "production_mm3",
+@@ -32,7 +33,7 @@ CAP_FUT_PCT = 99.5
+ 
+ REGIONS = ("north", "northeast", "southeast", "south")
+ REGION_LABELS = {"north": "Norte", "northeast": "Nordeste", "southeast": "Sudeste", "south": "Sul"}
+-POPULATION = {
++LEGACY_POPULATION = {
+     "north": 17_354_884,
+     "northeast": 54_658_515,
+     "southeast": 84_840_113 + 16_289_538,
+@@ -104,7 +105,7 @@ def add_plant(plant, month, row):
+     month["capacity_m3"] += capacity
+ 
+ 
+-def run_metrics(path):
++def run_metrics(path, demand_shares):
+     days = {}
+     months = defaultdict(lambda: defaultdict(float))
+     plants = defaultdict(lambda: defaultdict(float))
+@@ -132,7 +133,7 @@ def run_metrics(path):
+             for month, values in months.items()
+         },
+         "plants": plant_metrics(plants),
+-        "regions": region_metrics(plants, ufs, stock, demand),
++        "regions": region_metrics(plants, ufs, stock, demand, demand_shares),
+         "ufs": ufs,
+     }
+ 
+@@ -143,7 +144,7 @@ def plant_metrics(plants):
+         plant: {
+             "production_mm3": values["gasoline_m3"] / MEGA,
+             "share_pct": values["gasoline_m3"] / total * 100,
+-            "fut_pct": values["charge_m3"] / values["capacity_m3"] * 100,
++            "fut_pct": values["charge_m3"] / values["capacity_m3"] * 100 if values["capacity_m3"] else None,
+             "cap_days": values["cap_days"],
+             "offline_days": values["offline_days"],
+         }
+@@ -151,12 +152,32 @@ def plant_metrics(plants):
+     }
+ 
+ 
+-def regional_demand(demand_m3):
+-    population = sum(POPULATION.values())
+-    return {region: demand_m3 * POPULATION[region] / population for region in REGIONS}
++def regional_demand_shares(study):
++    path = study / REGIONAL_SALES_FILENAME
++    if not path.is_file():
++        # Historical manifests predate the ANP snapshot.
++        manifest = read_csv(study / "manifest.csv")
++        if not manifest or "regional_demand_basis" in manifest[0]:
++            raise ValueError("Study is missing its ANP regional sales snapshot")
++        total = sum(LEGACY_POPULATION.values())
++        return {region: LEGACY_POPULATION[region] / total for region in REGIONS}
+ 
++    data = json.loads(path.read_text(encoding="utf-8"))
++    total = data["national_sales_liters"]
++    sales = data["sales_liters"]
++    if (data["year"] != 2025 or type(total) is not int or total <= 0
++            or not isinstance(sales, dict) or set(sales) != set(REGIONS)
++            or any(type(value) is not int or value <= 0 for value in sales.values())
++            or sum(sales.values()) != total):
++        raise ValueError("Invalid 2025 ANP regional sales totals")
++    return {region: sales[region] / total for region in REGIONS}
+ 
+-def region_metrics(plants, ufs, stock, demand_m3):
++
++def regional_demand(demand_m3, demand_shares):
++    return {region: demand_m3 * demand_shares[region] for region in REGIONS}
++
++
++def region_metrics(plants, ufs, stock, demand_m3, demand_shares):
+     produced, held = defaultdict(float), defaultdict(float)
+     for plant, values in plants.items():
+         produced[UF_REGION[ufs[plant]]] += values["gasoline_m3"]
+@@ -168,11 +189,11 @@ def region_metrics(plants, ufs, stock, demand_m3):
+             "demand_mm3": demand / MEGA,
+             "stock_mm3": held[region] / MEGA,
+         }
+-        for region, demand in regional_demand(demand_m3).items()
++        for region, demand in regional_demand(demand_m3, demand_shares).items()
+     }
+ 
+ 
+-def collect(study):
++def collect(study, demand_shares):
+     study = study.resolve()
+     scenarios = defaultdict(lambda: {"rows": [], "details": []})
+     seen, sources = set(), set()
+@@ -196,7 +217,7 @@ def collect(study):
+     for scenario in scenarios.values():
+         scenario["rows"].sort(key=lambda row: row["run"])
+         paired_rows(scenario, scenarios[REFERENCE], exact=True)
+-        scenario["details"] = [run_metrics(study / row["csv_path"]) for row in scenario["rows"]]
++        scenario["details"] = [run_metrics(study / row["csv_path"], demand_shares) for row in scenario["rows"]]
+     return dict(scenarios)
+ 
+ 
+@@ -239,8 +260,14 @@ def nested_values(scenario, section, item, key):
+ 
+ 
+ def stats_row(base, metric, unit, values):
+-    return {**base, "metric": metric, "unit": unit,
+-            **summary(values, inferential=base.get("scenario_id") != CEILING)}
++    values = [value for value in values if value is not None]
++    if values:
++        stats = summary(values, inferential=base.get("scenario_id") != CEILING)
++    else:
++        stats = dict.fromkeys(("mean", "std", "sem", "cv", "min", "max", "median",
++                              "q025", "q975", "ci95_low", "ci95_high"))
++        stats.update(n=0, inference_status="no_observations")
++    return {**base, "metric": metric, "unit": unit, **stats}
+ 
+ 
+ def annual_rows(scenarios):
+@@ -369,11 +396,11 @@ def table(headers, rows):
+ 
+ def annual_section(scenarios):
+     rows = []
+-    for scenario_id, scenario in scenarios.items():
++    for index, (scenario_id, scenario) in enumerate(scenarios.items(), start=1):
+         effective = summary(annual_values(scenario, "annual_effective_coverage", 100.0),
+                             inferential=scenario_id != CEILING)
+         rows.append([
+-            scenario_id,
++            f"{index}. {scenario['rows'][0]['scenario_name']}",
+             len(scenario["rows"]),
+             mean_std(annual_values(scenario, "annual_coverage", 100.0)),
+             mean_std(annual_values(scenario, "annual_effective_coverage", 100.0)),
+@@ -487,14 +514,14 @@ def historical_section(scenarios, historical):
+     return intro + table(["Indicador", "Histórico", "Referência"], rows)
+ 
+ 
+-def historical_coverage_section(scenarios, historical):
++def historical_coverage_section(scenarios, historical, demand_shares):
+     reference = scenarios[REFERENCE]
+     region_of = {plant: UF_REGION[uf] for plant, uf in reference["details"][0]["ufs"].items()}
+     produced = defaultdict(float)
+     for row in read_csv(PRODUCTION):
+         produced[region_of[row["refinery_code"]]] += float(row["gasolina_a_m3"])
+     demand = historical["demand_target_m3"]
+-    regions = regional_demand(demand)
++    regions = regional_demand(demand, demand_shares)
+     national = min(demand, historical["production_supplied_m3"]) / demand * 100
+     isolated = sum(min(regions[region], produced[region]) for region in REGIONS) / demand * 100
+     coverage_rows = [
+@@ -519,18 +546,15 @@ def historical_coverage_section(scenarios, historical):
+     intro = [
+         "## Cobertura do Histórico 2025 com as mesmas simplificações",
+         "",
+-        "A demanda de cada região é a fatia populacional da demanda do país, pelo Censo 2022, com o "
+-        "Centro-Oeste somado ao Sudeste, como no modelo. A cobertura nacional do Histórico é a produção "
+-        "observada sobre a demanda, sem perdas, porque o Histórico não tem comboios. A parte que faltou foi "
+-        "coberta por importação e estoque, que ficam fora do modelo.",
++        "A demanda histórica de cada região usa os mesmos pesos da bateria analisada, com o "
++        "Centro-Oeste somado ao Sudeste. A cobertura nacional do Histórico compara a produção "
++        "observada de gasolina A com a demanda estimada do país.",
+         "",
+-        "A cobertura efetiva do Histórico é um intervalo, e não um valor único, porque a ANP informa quanto "
+-        "cada refinaria produziu, mas não quanta gasolina foi levada de uma região para outra. Na simulação, "
+-        "cada comboio é registrado, então a cobertura efetiva sai exata. O menor valor supõe que nenhuma "
+-        "região mandou gasolina para outra, e a sobra do Sul e do Sudeste ficou parada. O maior supõe que "
+-        "toda a sobra chegou onde faltava, e por isso é igual à cobertura nacional. O valor real de 2025 "
+-        "está entre os dois. Esse intervalo não é um intervalo de confiança: ele não vem da variação dos "
+-        "sorteios, e sim da falta de dado sobre o transporte, então não diminui com mais execuções.",
++        "A cobertura efetiva do Histórico é apresentada como uma faixa para a contribuição da "
++        "produção nacional. O limite inferior assume que cada região utiliza apenas sua produção. "
++        "O limite superior assume que os excedentes atendem à demanda de outras regiões sem perdas. "
++        "A faixa descreve duas hipóteses de transferência. Os intervalos de confiança da simulação "
++        "refletem a variação entre execuções pareadas ou entre execuções de um mesmo cenário.",
+         "",
+     ]
+     regional_intro = [
+@@ -655,7 +679,7 @@ def seed_line(scenarios):
+     return [f"Semente `{seed}`. Rodar a bateria com a mesma semente reproduz estes números.", ""]
+ 
+ 
+-def report(study, scenarios, monthly, ceiling, comparisons):
++def report(study, scenarios, monthly, ceiling, comparisons, demand_shares):
+     historical = json.loads(HISTORICAL.read_text(encoding="utf-8"))["annual"]
+     lines = [
+         f"# Análise da bateria `{study.name}`",
+@@ -671,7 +695,7 @@ def report(study, scenarios, monthly, ceiling, comparisons):
+     lines += reference_section(comparisons)
+     lines += diagnostics_section(comparisons)
+     lines += historical_section(scenarios, historical)
+-    lines += historical_coverage_section(scenarios, historical)
++    lines += historical_coverage_section(scenarios, historical, demand_shares)
+     lines += daily_section(scenarios)
+     lines += ceiling_section(ceiling)
+     lines += monthly_section(scenarios, monthly)
+@@ -683,14 +707,18 @@ def report(study, scenarios, monthly, ceiling, comparisons):
+ 
+ def source_hashes(study):
+     sources = [study / "manifest.csv"]
++    regional_sales = study / REGIONAL_SALES_FILENAME
++    if regional_sales.is_file():
++        sources.append(regional_sales)
+     sources += [(study / row["csv_path"]).resolve() for row in read_csv(study / "manifest.csv")]
+     result = {}
+     for path in sorted(set(sources)):
++        relative = path.resolve().relative_to(study)
+         digest = hashlib.sha256()
+         with path.open("rb") as handle:
+             for block in iter(lambda: handle.read(1024 * 1024), b""):
+                 digest.update(block)
+-        result[str(path.relative_to(study))] = digest.hexdigest()
++        result[str(relative)] = digest.hexdigest()
+     return result
+ 
+ 
+@@ -702,9 +730,13 @@ def main():
+     study = (Path(args.study) if args.study else max(
+         (p for p in STUDIES.iterdir() if (p / "manifest.csv").is_file()),
+         key=lambda path: path.stat().st_mtime)).resolve()
+-    scenarios = collect(study)
++    study_analysis = (study / "analysis").resolve()
++    output = (args.output or study_analysis).resolve()
++    if output == study_analysis and not (study / REGIONAL_SALES_FILENAME).is_file() and output.exists():
++        raise ValueError("Historical analysis already exists; use --output to reanalyze it separately")
++    demand_shares = regional_demand_shares(study)
++    scenarios = collect(study, demand_shares)
+     before = source_hashes(study)
+-    output = (args.output or study / "analysis").resolve()
+     # Generated files must never collide with a simulation CSV, even with --output.
+     if output == study or any(output == (study / r["csv_path"]).resolve().parent
+                               for group in scenarios.values() for r in group["rows"]):
+@@ -722,13 +754,14 @@ def main():
+     write_csv(output / "scenario_regions.csv", entity_rows(scenarios, "regions", "region", REGION))
+     ceiling = ceiling_rows(scenarios)
+     write_csv(output / "scenario_ceiling.csv", ceiling)
+-    text = report(study, scenarios, monthly, ceiling, comparisons)
++    text = report(study, scenarios, monthly, ceiling, comparisons, demand_shares)
+     (output / "report.md").write_text(text + "\n", encoding="utf-8")
+     after = source_hashes(study)
+     if before != after:
+         raise RuntimeError("Simulation inputs changed during analysis; generated results must be discarded")
+     metadata = {
+-        "study": study.name, "analysis_version": 2, "simulation_inputs_unchanged": True,
++        "study": study.name, "analysis_version": 3, "simulation_inputs_unchanged": True,
++        "regional_demand_shares": demand_shares,
+         "input_sha256": before, "confidence": CONFIDENCE,
+         "comparison_method": "paired_t", "p_adjustment": "holm",
+         "family_size": len(comparisons), "estimable_tests": sum(r["p_value"] is not None for r in comparisons),
+diff --git a/simulator/docs/data_report.md b/simulator/docs/data_report.md
+index 658a457..6a6d334 100644
+--- a/simulator/docs/data_report.md
++++ b/simulator/docs/data_report.md
+@@ -32,12 +32,27 @@ destilação, estão em `docs/other_charges.md`.
+ | `anp_2025_gasoline_a_production_by_refinery_monthly.csv` | Gasolina A produzida por refinaria e mês. Base dos rendimentos sorteados e do Histórico |
+ | `anp_2025_derivative_yields_by_refinery_monthly.csv` | Variação histórica de rendimento por produto. Só documentação |
+ | `historical_2025_summary.json` | Painel Histórico 2025 |
++| `anp_2025_regional_gasoline_c_sales.json` | Vendas anuais por região do modelo para calcular os pesos da demanda |
+ 
+ O rendimento sorteado de cada refinaria é a gasolina A do mês dividida
+ pelo petróleo do mês. O plano não usa esse sorteio nem o CSV de
+ rendimentos derivados. `data/scripts/curate_other_charges.py` grava o
+ corte entre petróleo e outras cargas.
+ 
++## Vendas regionais de gasolina C
++
++Os volumes de 2025 vêm da [Tabela 3.5 do Anuário 2026 da ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/anuario-estatistico-2026/secao-3/anuario-2026-dados_abertos-tabela3-5.csv/view).
++As 27 unidades da Federação foram agrupadas conforme as quatro regiões
++do modelo. A tabela publica volumes em milhares de metros cúbicos.
++O arquivo curado armazena os totais em litros inteiros para conservar
++a precisão da fonte. O total nacional é de 46.654.284.551 litros.
++O bloco Sudeste inclui os 4.023.335.152 litros do Centro-Oeste.
++
++O simulador e a análise validam o ano, o conjunto de regiões, volumes
++inteiros positivos e a conciliação com o total nacional. Cada nova
++bateria grava uma cópia do arquivo de entrada. A análise inclui essa
++cópia na verificação de integridade dos insumos.
++
+ ## Categorias dos dados
+ 
+ | Categoria | Exemplos |
+@@ -58,6 +73,4 @@ nela. Os brutos em `data/original/` ainda a listam, e o `Repository`
+ ignora qualquer código fora do catálogo.
+ 
+ `logistics_data.csv` e `logistics_data_only_gasoline_2025.csv` são preço
+-médio de distribuição e nenhum código os lê. Vendas por região não foram
+-curadas. A demanda nacional é dividida pela população do Censo 2022, como
+-descrito em `docs/data_transformations.md`.
++médio de distribuição e nenhum código os lê.
+diff --git a/simulator/docs/data_transformations.md b/simulator/docs/data_transformations.md
+index a336baa..2a29a13 100644
+--- a/simulator/docs/data_transformations.md
++++ b/simulator/docs/data_transformations.md
+@@ -21,12 +21,11 @@ e 0,30 a partir de agosto (Resolução CNPE 9/2025). A série da ANP não
+ separa gasolina comum e premium, e a fração da comum vale para o total.
+ Proveniência: `derived_assumption_not_observed`.
+ 
+-A série é nacional. Vendas por região não foram guardadas. A demanda do
+-dia é dividida pela população do Censo Demográfico 2022 do IBGE
+-(Instituto Brasileiro de Geografia e Estatística): Norte 17.354.884,
+-Nordeste 54.658.515, Sul 29.937.706 e Sudeste 84.840.113. O Centro-Oeste,
+-16.289.538, entra no Sudeste porque não tem refinaria no catálogo. As
+-fatias estão em `docs/model_specification.md`.
++A série diária de demanda de gasolina A é nacional. A parcela de cada
++região corresponde à sua participação nas vendas anuais de gasolina C
++em 2025 (Tabela 3.5 do Anuário da ANP). O Centro-Oeste entra no Sudeste
++porque não tem refinaria no catálogo. As fatias estão em
++`docs/model_specification.md`.
+ 
+ ## Capacidade
+ 
+@@ -207,17 +206,12 @@ dessa capacidade, sinal de que ao menos um mês teve capacidade maior.
+ **Efeito.** Mudanças de capacidade durante o ano não aparecem, e o teto
+ de 100% impede reproduzir aquele mês da REPAR.
+ 
+-### 7. Demanda regional pela população
++### 7. Demanda regional por participação nas vendas anuais
+ 
+-**O quê.** A demanda do país é dividida entre as regiões pela população
+-do Censo 2022. O Centro-Oeste entra no Sudeste.
+-
+-**Onde.** Em todo o modelo. É o que define quanto cada região pede.
+-
+-**Por quê.** As vendas por região não foram curadas, e o Centro-Oeste
+-não tem refinaria no catálogo.
+-
+-**Efeito.** Consumo per capita diferente entre regiões não aparece.
++Os pesos refletem as diferenças regionais nas vendas observadas e são
++aplicados à demanda nacional de cada dia. As participações permanecem
++fixas ao longo do ano. A bateria histórica `20261022T182537Z` usou a
++população do Censo 2022 para esse rateio.
+ 
+ ### 8. A mesma mistura de etanol para toda a gasolina
+ 
+diff --git a/simulator/docs/methodology.md b/simulator/docs/methodology.md
+index bed75d2..b58a889 100644
+--- a/simulator/docs/methodology.md
++++ b/simulator/docs/methodology.md
+@@ -26,9 +26,8 @@ Ficam fixos:
+ - O calendário de 2025, a demanda curada e a capacidade curada.
+ - As 11 refinarias do catálogo. A LUBNOR, refinaria de lubrificantes do
+   Nordeste, fica de fora porque não produz gasolina A.
+-- A divisão da demanda entre Norte, Nordeste, Sudeste e Sul pela
+-  população do Censo 2022 do IBGE (Instituto Brasileiro de Geografia e
+-  Estatística), com o Centro-Oeste somado ao Sudeste.
++- A divisão da demanda conforme a participação de cada região nas vendas
++  nacionais de gasolina C de 2025, com o Centro-Oeste somado ao Sudeste.
+ - O FUT (fator de utilização total): piso de 94% e teto de 100%. O
+   cenário 9 muda o teto.
+ - A previsão do ano: o planejador conhece desde janeiro a demanda de
+@@ -87,13 +86,19 @@ como no painel.
+ 
+ ## Cenários
+ 
+-### 1. rendimento_minimo
++### 1. referencia
++
++O controle. As 11 plantas ficam no ar, o rendimento muda todo dia,
++a demanda segue o dado curado, e rendimento e falha usam os sorteios
++comuns da execução. Os outros cenários mudam uma coisa em relação a este.
++
++### 2. rendimento_minimo
+ 
+ Todas as refinarias ficam no ar. Em todos os dias, cada uma rende o
+ menor rendimento mensal positivo que teve em 2025. O rendimento é o
+ mesmo em todas as execuções. Só os sorteios de falha dos comboios mudam.
+ 
+-### 2. paradas_produtivas
++### 3. paradas_produtivas
+ 
+ Cada execução sorteia duas das quatro refinarias que mais produziram
+ gasolina A em 2025 e as tira do modelo por três meses consecutivos. O
+@@ -108,12 +113,6 @@ execuções. A demanda é redistribuída entre as que ficam.
+ | REFMAT | 3,4 milhões de m³ |
+ | REVAP | 2,9 milhões de m³ |
+ 
+-### 3. referencia
+-
+-O controle. As 11 plantas ficam no ar, o rendimento muda todo dia,
+-a demanda segue o dado curado, e rendimento e falha usam os sorteios
+-comuns da execução. Os outros cenários mudam uma coisa em relação a este.
+-
+ ### 4. choque_demanda
+ 
+ Como a referência, mas a demanda fica 15% acima do dado curado em todos
+@@ -169,6 +168,24 @@ repetições do mesmo teto, e a tabela por teto do relatório traz média e
+ desvio padrão de cada um, com o IC 95% em `scenario_ceiling.csv`. A execução $n$ usa os mesmos rendimentos e as mesmas
+ taxas de falha da execução $n$ da referência, que tem teto de 100%.
+ 
++### 10. ream_rpcc_historico
++
++Em cada mês de 2025, a REAM e a RPCC usam a razão entre a produção
++observada de gasolina A e o petróleo processado, segundo os dados
++curados da ANP. Cada refinaria opera nos meses em que esse rendimento
++é positivo e válido. O refino é suspenso nos meses em que o
++rendimento é zero ou não pode ser usado, por ausência de petróleo
++processado ou por exceder 100%. Não há substituição pela média nacional
++para essas duas refinarias nesse cenário.
++
++Com os dados atuais, a REAM não refina durante o ano e a RPCC refina
++de julho a outubro. Ambas podem receber e armazenar gasolina o ano
++inteiro. O combustível recebido pode atender à demanda regional, e
++nos dias sem refino a planta fica fora do cálculo de capacidade
++produtiva e de FUT. As demais refinarias mantêm os rendimentos
++sorteados da referência pareada. A regra de FUT, a demanda e os
++sorteios das taxas de falha são os da referência.
++
+ ## Arquivos
+ 
+ Colunas de `manifest.csv`:
+@@ -180,7 +197,7 @@ Colunas de `manifest.csv`:
+ | `yield_mode` | Como o rendimento foi escolhido |
+ | `demand_adjustment_pct` | Ajuste de demanda único, em % |
+ | `transit_days` | Sempre `par`: o prazo vem da estrada de cada par |
+-| `availability`, `offline_refineries`, `offline_months` | Regra de plantas no ar, quais saíram e em que meses |
++| `availability`, `offline_refineries`, `offline_months` | Regra de disponibilidade e meses de parada. No cenário 10, `offline_refineries` detalha as paradas por mês, no formato `mês:REFINARIA+REFINARIA` |
+ | `fut_lock` | Teto de FUT da execução |
+ | `annual_demand_m3`, `annual_production_m3` | Demanda e gasolina A produzida no ano |
+ | `annual_served_demand_m3`, `annual_deficit_m3`, `annual_coverage` | Demanda atendida, déficit e cobertura nacional do ano |
+@@ -304,9 +321,9 @@ A diferença é 34 erros padrão, e o relatório mostra -4,54 *.
+ 
+ **O asterisco e a correção de Holm.** O valor p é a chance de ver uma
+ diferença desse tamanho, ou maior, se o cenário não mudasse nada. O
+-relatório faz 221 comparações: 7 cenários e 10 tetos, cada um com 13
+-medidas. Com tantas comparações, umas 11 passariam de 0,05 por puro
+-acaso. A correção de Holm compensa isso: ela multiplica os valores p,
++relatório da bateria histórica faz 221 comparações: 7 cenários e 10
++tetos, cada um com 13 medidas. Com o cenário 10, a família planejada
++passa a ter 234 comparações. A correção de Holm compensa isso: ela multiplica os valores p,
+ começando pelo menor, pelo número de comparações que ainda restam. O
+ asterisco só aparece quando o p corrigido fica abaixo de 0,05.
+ 
+@@ -354,9 +371,9 @@ O relatório tem estas seções:
+ - **Referência contra o Histórico 2025:** produção, demanda, saldo e FUT.
+ - **Cobertura do Histórico 2025 com as mesmas simplificações:** a
+   cobertura nacional do Histórico, produção observada sobre a demanda, e
+-  a cobertura efetiva dele. A demanda regional segue a população do
+-  Censo 2022. Ao lado, a autossuficiência de cada região no Histórico e
+-  na referência.
++  a cobertura efetiva dele. A demanda regional usa os mesmos pesos
++  da bateria analisada. Ao lado, a autossuficiência de cada região no
++  Histórico e na referência.
+ 
+   A cobertura efetiva do Histórico é um intervalo, e não um valor único,
+   porque a ANP informa quanto cada refinaria produziu, mas não quanta
+diff --git a/simulator/docs/model_runtime.md b/simulator/docs/model_runtime.md
+index d783a1a..f9c89ab 100644
+--- a/simulator/docs/model_runtime.md
++++ b/simulator/docs/model_runtime.md
+@@ -17,7 +17,7 @@ NIF (função nativa implementada fora da BEAM) gerado pelo Rustler.
+ |---|---|
+ | `Data.Repository` | Lê demanda, capacidade, outras cargas e rendimentos mensais dos CSVs |
+ | `Data.Catalog` | Nomes e UFs (unidades da federação) das 11 refinarias |
+-| `Data.Regions` | População de cada região e a região de cada refinaria |
++| `Data.Regions` | Pesos de demanda por vendas regionais e região de cada refinaria |
+ | `Data.Historical` | Lê `historical_2025_summary.json` |
+ | `Refineries.Fleet` | Sobe e derruba a árvore de uma execução: plantas, supervisor de comboios e comboios |
+ | `Refineries.Plant` | GenServer de uma refinaria dentro de uma execução: tanque, rampa, envio de comboios, contagem de perdas e pausa de rota |
+diff --git a/simulator/docs/model_specification.md b/simulator/docs/model_specification.md
+index 2b76727..bbf759c 100644
+--- a/simulator/docs/model_specification.md
++++ b/simulator/docs/model_specification.md
+@@ -24,16 +24,16 @@ Código: `docs/model_runtime.md`.
+ | $r$ | Região de demanda: Norte, Nordeste, Sudeste ou Sul |
+ | $F_{r,d}$ | Refinarias de $F_d$ que ficam na região $r$ |
+ 
+-| Região | Refinarias | População (Censo 2022 do IBGE) | Fatia $s_r$ |
++| Região | Refinarias | Vendas de gasolina C em 2025 (litros) | Fatia $s_r$ |
+ |---|---|---:|---:|
+-| Norte | REAM | 17.354.884 | 8,55% |
+-| Nordeste | REFMAT, RPCC | 54.658.515 | 26,91% |
+-| Sudeste | RECAP, REDUC, REGAP, REPLAN, REVAP, RPBC | 101.129.651 | 49,80% |
+-| Sul | REFAP, REPAR | 29.937.706 | 14,74% |
+-
+-IBGE é o Instituto Brasileiro de Geografia e Estatística. O Sudeste soma
+-84.840.113 habitantes do próprio Sudeste e 16.289.538 do Centro-Oeste,
+-que não tem refinaria no catálogo. O total é 203.080.756. Os nomes de
++| Norte | REAM | 3.604.349.790 | 7,726% |
++| Nordeste | REFMAT, RPCC | 10.068.172.132 | 21,580% |
++| Sudeste e Centro-Oeste | RECAP, REDUC, REGAP, REPLAN, REVAP, RPBC | 22.410.809.021 | 48,036% |
++| Sul | REFAP, REPAR | 10.570.953.608 | 22,658% |
++
++O Sudeste incorpora as vendas do Centro-Oeste, que não tem refinaria
++no catálogo. Os pesos em uso são calculados com os volumes inteiros
++da Tabela 3.5 da ANP. Os nomes de
+ cada sigla de refinaria estão em `docs/refinery_distances.md`. A LUBNOR,
+ refinaria de lubrificantes do Nordeste, fica de fora porque não produz
+ gasolina A.
+@@ -70,7 +70,8 @@ D_{r,d} = s_r \, D_d
+ $$
+ 
+ $D_d$ é a demanda do país no dia e $D_{r,d}$ é a parte da região $r$. A
+-fatia $s_r$ é a população da região dividida pela do país. No cenário de
++fatia $s_r$ é a razão entre as vendas anuais de gasolina C da região e
++as vendas nacionais em 2025. No cenário de
+ demanda mensal, $a$ muda a cada mês.
+ 
+ ## Rendimento
+diff --git a/simulator/lib/gasoline_simulator/data/regions.ex b/simulator/lib/gasoline_simulator/data/regions.ex
+index 7d1f74a..e74a107 100644
+--- a/simulator/lib/gasoline_simulator/data/regions.ex
++++ b/simulator/lib/gasoline_simulator/data/regions.ex
+@@ -1,20 +1,27 @@
+ defmodule GasolineSimulator.Data.Regions do
+   alias GasolineSimulator.Data.Catalog
+ 
+-  # IBGE 2022 Census. Center-West has no refinery in the catalog, so its
+-  # population is merged into the Southeast demand region.
+-  @north_population 17_354_884
+-  @northeast_population 54_658_515
+-  @southeast_population 84_840_113
+-  @center_west_population 16_289_538
+-  @south_population 29_937_706
+-
+-  @population %{
+-    north: @north_population,
+-    northeast: @northeast_population,
+-    southeast: @southeast_population + @center_west_population,
+-    south: @south_population
+-  }
++  @ids [:north, :northeast, :southeast, :south]
++  @sales_filename "anp_2025_regional_gasoline_c_sales.json"
++  @sales_path Path.expand("../../../data/curated/#{@sales_filename}", __DIR__)
++  @external_resource @sales_path
++  @sales_source File.read!(@sales_path)
++
++  %{"year" => 2025, "national_sales_liters" => total, "sales_liters" => sales} =
++    Jason.decode!(@sales_source)
++
++  volumes = Map.values(sales)
++
++  unless MapSet.new(Map.keys(sales)) == MapSet.new(@ids, &Atom.to_string/1) and
++           is_integer(total) and total > 0 and
++           Enum.all?(volumes, &(is_integer(&1) and &1 > 0)) and
++           Enum.sum(volumes) == total do
++    raise ArgumentError, "Invalid 2025 ANP regional sales totals"
++  end
++
++  @demand_shares Map.new(@ids, fn region ->
++                   {region, Map.fetch!(sales, Atom.to_string(region)) / total}
++                 end)
+ 
+   @uf %{
+     "AC" => :north,
+@@ -46,13 +53,15 @@ defmodule GasolineSimulator.Data.Regions do
+     "SC" => :south
+   }
+ 
+-  def ids, do: Map.keys(@population)
++  def ids, do: Map.keys(@demand_shares)
+ 
+   def of_plant(id), do: Map.fetch!(@uf, Catalog.find(id).uf)
+ 
+   def demand(national_m3, region) when is_number(national_m3) do
+-    national_m3 * (@population[region] / total_population())
++    national_m3 * Map.fetch!(@demand_shares, region)
+   end
+ 
+-  defp total_population, do: Enum.sum(Map.values(@population))
++  def write_study_input!(output_dir) do
++    File.write!(Path.join(output_dir, @sales_filename), @sales_source, [:exclusive])
++  end
+ end
+diff --git a/simulator/lib/gasoline_simulator/data/repository.ex b/simulator/lib/gasoline_simulator/data/repository.ex
+index 6921f1b..0377dbd 100644
+--- a/simulator/lib/gasoline_simulator/data/repository.ex
++++ b/simulator/lib/gasoline_simulator/data/repository.ex
+@@ -92,6 +92,9 @@ defmodule GasolineSimulator.Data.Repository do
+ 
+   defp to_refinery_attrs(capacity_row, monthly_yields, national_average) do
+     catalog_entry = Catalog.find(capacity_row["refinery_code"])
++    yields = Map.fetch!(monthly_yields, capacity_row["refinery_code"])
++    month = capacity_row["month"]
++    {^month, observed_yield} = List.keyfind(yields, month, 0, {month, nil})
+ 
+     %{
+       id: capacity_row["refinery_code"],
+@@ -100,7 +103,8 @@ defmodule GasolineSimulator.Data.Repository do
+       capacity_m3: 0.0,
+       processing_capacity_m3: parse_float(capacity_row["capacity_m3_month"]),
+       other_charges_m3: parse_float(capacity_row["other_charges_m3"]),
+-      observed_monthly_yields: Map.fetch!(monthly_yields, capacity_row["refinery_code"]),
++      observed_monthly_yield: observed_yield,
++      observed_monthly_yields: Enum.map(yields, &elem(&1, 1)),
+       national_average_yield: national_average
+     }
+   end
+@@ -132,7 +136,7 @@ defmodule GasolineSimulator.Data.Repository do
+           production = Map.fetch!(production_by_key, {id, row["month"]})
+ 
+           if usable_for_yield?(production, throughput) do
+-            [production / throughput]
++            [{row["month"], production / throughput}]
+           else
+             []
+           end
+@@ -155,7 +159,8 @@ defmodule GasolineSimulator.Data.Repository do
+ 
+   defp usable_for_yield?(_production, throughput) when throughput <= 0.0, do: false
+ 
+-  defp usable_for_yield?(production, throughput), do: production / throughput <= 1.0
++  defp usable_for_yield?(production, throughput),
++    do: production >= 0.0 and production <= throughput
+ 
+   defp month_index(month_key),
+     do: month_key |> String.split("-") |> List.last() |> String.to_integer()
+diff --git a/simulator/lib/gasoline_simulator/refineries/logistics.ex b/simulator/lib/gasoline_simulator/refineries/logistics.ex
+index b87cb04..b8d252f 100644
+--- a/simulator/lib/gasoline_simulator/refineries/logistics.ex
++++ b/simulator/lib/gasoline_simulator/refineries/logistics.ex
+@@ -31,12 +31,13 @@ defmodule GasolineSimulator.Refineries.Logistics do
+         run_id,
+         failure_pct,
+         closed_roads,
+-        landed_by_plant
++        landed_by_plant,
++        receiving_only \\ []
+       ) do
+     shipped =
+       result.refineries
+       |> Enum.filter(&(&1.id in present))
+-      |> regional_reliefs(result.demand_m3, run_id, landed_by_plant)
++      |> regional_reliefs(receiving_only, result.demand_m3, run_id, landed_by_plant)
+       |> Enum.reduce({0.0, %{}}, fn {origin, volume, destinations}, {total, by_region} ->
+         sent = place({origin, volume, destinations}, day, run_id, failure_pct, closed_roads)
+         region = Regions.of_plant(origin)
+@@ -73,12 +74,14 @@ defmodule GasolineSimulator.Refineries.Logistics do
+     end
+   end
+ 
+-  defp regional_reliefs(refineries, demand_m3, run_id, landed_by_plant) do
++  defp regional_reliefs(refineries, receiving_only, demand_m3, run_id, landed_by_plant) do
+     grouped = Enum.group_by(refineries, &Regions.of_plant(&1.id))
++    terminals_by_region = Enum.group_by(receiving_only, &Regions.of_plant(&1.id))
+ 
+     {supplies, needs} =
+       Enum.reduce(Regions.ids(), {[], []}, fn region, {supplies, needs} ->
+         plants = Map.get(grouped, region, [])
++        receivers = plants ++ Map.get(terminals_by_region, region, [])
+         held = Enum.sum_by(plants, &on_hand(&1.id, run_id))
+         arrived = Enum.sum_by(plants, &Map.get(landed_by_plant, &1.id, 0.0))
+         local = max(held - arrived, 0.0)
+@@ -86,11 +89,11 @@ defmodule GasolineSimulator.Refineries.Logistics do
+         demand = Regions.demand(demand_m3, region)
+ 
+         cond do
+-          plants == [] ->
++          receivers == [] ->
+             {supplies, needs}
+ 
+           refined < demand ->
+-            {supplies, needs ++ shares(plants, demand - refined, & &1.processing_capacity_m3)}
++            {supplies, needs ++ shares(receivers, demand - refined, & &1.processing_capacity_m3)}
+ 
+           local > demand ->
+             {supplies ++ shares(plants, local - demand, &on_hand(&1.id, run_id)), needs}
+diff --git a/simulator/lib/gasoline_simulator/scenarios/export.ex b/simulator/lib/gasoline_simulator/scenarios/export.ex
+index 59226ed..89f1963 100644
+--- a/simulator/lib/gasoline_simulator/scenarios/export.ex
++++ b/simulator/lib/gasoline_simulator/scenarios/export.ex
+@@ -31,7 +31,8 @@ defmodule GasolineSimulator.Scenarios.Export do
+     :plant_stock_m3,
+     :lost_m3,
+     :csv_path,
+-    :note
++    :note,
++    :regional_demand_basis
+   ]
+ 
+   @detail [
+@@ -215,7 +216,8 @@ defmodule GasolineSimulator.Scenarios.Export do
+       availability: instance.meta.availability,
+       fut_lock: instance.meta.fut_lock,
+       offline_refineries: instance.meta.offline_refineries,
+-      offline_months: instance.meta.offline_months
++      offline_months: instance.meta.offline_months,
++      regional_demand_basis: "anp_2025_sales"
+     }
+   end
+ 
+diff --git a/simulator/lib/gasoline_simulator/scenarios/methodology.ex b/simulator/lib/gasoline_simulator/scenarios/methodology.ex
+index 6481788..804f5fa 100644
+--- a/simulator/lib/gasoline_simulator/scenarios/methodology.ex
++++ b/simulator/lib/gasoline_simulator/scenarios/methodology.ex
+@@ -1,5 +1,6 @@
+ defmodule GasolineSimulator.Scenarios.Methodology do
+   alias GasolineSimulator.Data.Catalog
++  alias GasolineSimulator.Data.Regions
+   alias GasolineSimulator.Data.Repository
+   alias GasolineSimulator.Refineries.Distances
+   alias GasolineSimulator.Scenarios.Export
+@@ -13,6 +14,7 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+   @productive_count 4
+   @outage_count 2
+   @outage_months 3
++  @historical_yield_refineries ["REAM", "RPCC"]
+   @blocked_roads 2
+   @main_roads [
+     {"REAM", "REPLAN"},
+@@ -27,6 +29,7 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+ 
+   def scenarios do
+     [
++      scenario("referencia", "Referência", :sample, 0.0, :all),
+       scenario("rendimento_minimo", "Rendimento mínimo", :minimum, 0.0, :all),
+       scenario(
+         "paradas_produtivas",
+@@ -35,7 +38,6 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+         0.0,
+         :top_pair
+       ),
+-      scenario("referencia", "Referência", :sample, 0.0, :all),
+       scenario("choque_demanda", "Choque de demanda", :sample, 15.0, :all),
+       scenario(
+         "demanda_mensal",
+@@ -68,7 +70,14 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+         :band,
+         :block
+       ),
+-      scenario("mobilidade_fut", "Mobilidade do FUT", :sample, 0.0, :all, :mobile)
++      scenario("mobilidade_fut", "Mobilidade do FUT", :sample, 0.0, :all, :mobile),
++      scenario(
++        "ream_rpcc_historico",
++        "REAM e RPCC com rendimentos históricos",
++        :ream_rpcc_historical,
++        0.0,
++        :ream_rpcc_historical
++      )
+     ]
+   end
+ 
+@@ -81,10 +90,24 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+       seed: seed,
+       most_productive: most_productive(Repository.annual_gasoline_m3()),
+       route_rates: Map.new(1..@runs, &{&1, road_rates(1, 5)}),
+-      yields: Map.new(1..@runs, &{&1, YieldSampling.draw(refineries_by_day)})
++      yields: Map.new(1..@runs, &{&1, YieldSampling.draw(refineries_by_day)}),
++      historical_yields_by_month: historical_yields_by_month(refineries_by_day)
+     }
+   end
+ 
++  defp historical_yields_by_month(refineries_by_day) do
++    refineries_by_day
++    |> Enum.filter(fn {day, _refineries} -> day.day == 1 end)
++    |> Map.new(fn {day, refineries} ->
++      observed =
++        refineries
++        |> Enum.filter(&(&1.id in @historical_yield_refineries))
++        |> Map.new(&{&1.id, &1.observed_monthly_yield})
++
++      {day.month, observed}
++    end)
++  end
++
+   defp most_productive(production) do
+     production
+     |> Enum.sort_by(fn {id, volume} -> {-volume, id} end)
+@@ -107,6 +130,7 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+       },
+       yields: yield_fun(scenario.yield_mode, context),
+       alive_ids: alive_ids,
++      receive_when_offline_ids: receive_when_offline_ids(scenario.availability),
+       burst: limits.burst,
+       sustainable: limits.sustainable,
+       closed_roads: closure.closed_roads,
+@@ -126,7 +150,9 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+     scenarios = scenarios()
+     scenario_count = length(scenarios)
+ 
+-    File.mkdir_p!(output_dir)
++    File.mkdir_p!(Path.dirname(output_dir))
++    File.mkdir!(output_dir)
++    Regions.write_study_input!(output_dir)
+     Export.open_manifest(output_dir)
+ 
+     study_context = context(seed)
+@@ -169,6 +195,7 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+   defp progress(job, scenario_count, completed) do
+     %{
+       scenario_id: job.scenario.id,
++      scenario_name: job.scenario.name,
+       scenario_index: job.index,
+       scenario_count: scenario_count,
+       run: job.run,
+@@ -184,6 +211,7 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+       min_year_ms: 0,
+       yields: instance.yields,
+       alive_ids: instance.alive_ids,
++      receive_when_offline_ids: instance.receive_when_offline_ids,
+       burst_utilization_ratio: instance.burst,
+       sustainable_utilization_ratio: instance.sustainable,
+       closed_roads: instance.closed_roads
+@@ -280,8 +308,21 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+     fn _data -> drawn end
+   end
+ 
++  defp yield_fun(:ream_rpcc_historical, context) do
++    drawn = Map.fetch!(context.yields, context.run)
++
++    fn _data ->
++      Map.new(drawn, fn {day, yields} ->
++        {day, Map.merge(yields, Map.fetch!(context.historical_yields_by_month, day.month))}
++      end)
++    end
++  end
++
+   defp yield_fun(:minimum, _context), do: fn data -> YieldSampling.bound(data, :min) end
+ 
++  defp receive_when_offline_ids(:ream_rpcc_historical), do: @historical_yield_refineries
++  defp receive_when_offline_ids(_availability), do: []
++
+   defp availability(:all, _context) do
+     {fn _day -> Catalog.ids() end, blank_availability("all")}
+   end
+@@ -299,6 +340,31 @@ defmodule GasolineSimulator.Scenarios.Methodology do
+      }}
+   end
+ 
++  defp availability(:ream_rpcc_historical, context) do
++    outages =
++      for month <- 1..12,
++          observed = Map.fetch!(context.historical_yields_by_month, month),
++          ids =
++            Enum.filter(@historical_yield_refineries, &(Map.fetch!(observed, &1) in [nil, 0.0])),
++          ids != [] do
++        {month, ids}
++      end
++
++    offline_by_month = Map.new(outages)
++    alive_ids = fn day -> Catalog.ids() -- Map.get(offline_by_month, day.month, []) end
++
++    schedule =
++      Enum.map_join(outages, "|", fn {month, ids} -> "#{month}:#{Enum.join(ids, "+")}" end)
++
++    {alive_ids,
++     %{
++       label: "ream_rpcc_historical",
++       offline_refineries: schedule,
++       offline_months:
++         Enum.map_join(outages, "|", fn {month, _ids} -> Integer.to_string(month) end)
++     }}
++  end
++
+   defp availability(:staggered, _context) do
+     ids = Catalog.ids()
+     assignment = Enum.zip(1..12, Enum.shuffle([Enum.random(ids) | ids]))
+diff --git a/simulator/lib/gasoline_simulator/scenarios/runner.ex b/simulator/lib/gasoline_simulator/scenarios/runner.ex
+index 56696e6..1892052 100644
+--- a/simulator/lib/gasoline_simulator/scenarios/runner.ex
++++ b/simulator/lib/gasoline_simulator/scenarios/runner.ex
+@@ -35,6 +35,7 @@ defmodule GasolineSimulator.Scenarios.Runner do
+       solver_opts: Keyword.take(opts, [:timeout, :task_supervisor]),
+       min_year_ms: Keyword.get(opts, :min_year_ms, @default_min_year_ms),
+       alive_ids: Keyword.get(opts, :alive_ids, &default_alive_ids/1),
++      receive_when_offline_ids: Keyword.get(opts, :receive_when_offline_ids, []),
+       on_day: Keyword.get(opts, :on_day, fn _day -> :ok end),
+       burst: Keyword.get(opts, :burst_utilization_ratio, Problem.burst_utilization_ratio()),
+       sustainable:
+@@ -80,10 +81,14 @@ defmodule GasolineSimulator.Scenarios.Runner do
+     days
+     |> Enum.with_index(1)
+     |> Enum.reduce_while(empty_year(ctx), fn {day, index}, state ->
++      refining_ids = ctx.alive_ids.(day)
++      receiving_only_ids = ctx.receive_when_offline_ids -- refining_ids
++
+       {present, landed, landed_by_region, landed_by_plant} =
+-        Logistics.landed(ctx.alive_ids.(day), day, ctx.run_id)
++        Logistics.landed(refining_ids ++ receiving_only_ids, day, ctx.run_id)
+ 
+-      alive = MapSet.new(present)
++      alive = MapSet.new(present -- receiving_only_ids)
++      receiving_only = receiving_only_plants(ctx, day, present, receiving_only_ids)
+       opening_by_id = opening_stock(ctx.run_id)
+       open_plants(alive, ctx)
+       rejoin_plants(state.prior, alive, ctx.run_id)
+@@ -102,7 +107,7 @@ defmodule GasolineSimulator.Scenarios.Runner do
+         )
+         |> maybe_dispatch(
+           day,
+-          present,
++          {present, receiving_only},
+           ctx,
+           state.carried_deficit,
+           landed_by_region,
+@@ -131,10 +136,18 @@ defmodule GasolineSimulator.Scenarios.Runner do
+     end
+   end
+ 
++  defp receiving_only_plants(_ctx, _day, _present, []), do: []
++
++  defp receiving_only_plants(ctx, day, present, ids) do
++    ctx.year_data.refineries_by_day
++    |> Map.fetch!(day)
++    |> Enum.filter(&(&1.id in ids and &1.id in present))
++  end
++
+   defp maybe_dispatch(
+          %{status: :ok} = result,
+          day,
+-         present,
++         {present, receiving_only},
+          ctx,
+          _carried_deficit,
+          landed_by_region,
+@@ -152,7 +165,8 @@ defmodule GasolineSimulator.Scenarios.Runner do
+         ctx.run_id,
+         ctx.failure_pct,
+         closed_pairs(ctx, day),
+-        landed_by_plant
++        landed_by_plant,
++        receiving_only
+       )
+ 
+     opening_by_region = by_region(opening_by_id)
+@@ -170,7 +184,7 @@ defmodule GasolineSimulator.Scenarios.Runner do
+   defp maybe_dispatch(
+          result,
+          _day,
+-         _present,
++         _logistics_plants,
+          _ctx,
+          carried_deficit,
+          _landed_by_region,
+diff --git a/simulator/lib/gasoline_simulator/scenarios/study.ex b/simulator/lib/gasoline_simulator/scenarios/study.ex
+index 36d7ee6..836b045 100644
+--- a/simulator/lib/gasoline_simulator/scenarios/study.ex
++++ b/simulator/lib/gasoline_simulator/scenarios/study.ex
+@@ -31,6 +31,7 @@ defmodule GasolineSimulator.Scenarios.Study do
+        output_dir: nil,
+        seed: nil,
+        scenario_id: nil,
++       scenario_name: nil,
+        scenario_index: 0,
+        scenario_count: length(Methodology.scenarios()),
+        run: 0,
+@@ -65,6 +66,7 @@ defmodule GasolineSimulator.Scenarios.Study do
+         error: nil,
+         ref: ref,
+         scenario_id: nil,
++        scenario_name: nil,
+         scenario_index: 0,
+         scenario_count: length(Methodology.scenarios()),
+         run: 0,
+@@ -111,6 +113,7 @@ defmodule GasolineSimulator.Scenarios.Study do
+       :output_dir,
+       :seed,
+       :scenario_id,
++      :scenario_name,
+       :scenario_index,
+       :scenario_count,
+       :run,
+diff --git a/simulator/lib/gasoline_simulator_web/live/dashboard_live.ex b/simulator/lib/gasoline_simulator_web/live/dashboard_live.ex
+index ef96e46..ef41c9a 100644
+--- a/simulator/lib/gasoline_simulator_web/live/dashboard_live.ex
++++ b/simulator/lib/gasoline_simulator_web/live/dashboard_live.ex
+@@ -159,7 +159,7 @@ defmodule GasolineSimulatorWeb.DashboardLive do
+   defp balance_info(_value), do: {"equilibrado", "text-base-content"}
+ 
+   defp study_status(%{status: :running} = study) do
+-    name = study.scenario_id || "preparando"
++    name = study[:scenario_name] || study.scenario_id || "preparando"
+ 
+     "Em execução: cenário #{study.scenario_index} de #{study.scenario_count}, execução #{study.run} de #{study.runs} (#{name})."
+   end
+diff --git a/simulator/data/curated/anp_2025_regional_gasoline_c_sales.json b/simulator/data/curated/anp_2025_regional_gasoline_c_sales.json
+new file mode 100644
+index 0000000..272d07b
+--- /dev/null
++++ b/simulator/data/curated/anp_2025_regional_gasoline_c_sales.json
+@@ -0,0 +1,11 @@
++{
++  "year": 2025,
++  "source_url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/anuario-estatistico-2026/secao-3/anuario-2026-dados_abertos-tabela3-5.csv/view",
++  "national_sales_liters": 46654284551,
++  "sales_liters": {
++    "north": 3604349790,
++    "northeast": 10068172132,
++    "southeast": 22410809021,
++    "south": 10570953608
++  }
++}

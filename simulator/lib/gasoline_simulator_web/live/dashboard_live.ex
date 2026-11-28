@@ -159,7 +159,7 @@ defmodule GasolineSimulatorWeb.DashboardLive do
   defp balance_info(_value), do: {"equilibrado", "text-base-content"}
 
   defp study_status(%{status: :running} = study) do
-    name = study.scenario_id || "preparando"
+    name = study[:scenario_name] || study.scenario_id || "preparando"
 
     "Em execução: cenário #{study.scenario_index} de #{study.scenario_count}, execução #{study.run} de #{study.runs} (#{name})."
   end

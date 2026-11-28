@@ -26,9 +26,8 @@ Ficam fixos:
 - O calendário de 2025, a demanda curada e a capacidade curada.
 - As 11 refinarias do catálogo. A LUBNOR, refinaria de lubrificantes do
   Nordeste, fica de fora porque não produz gasolina A.
-- A divisão da demanda entre Norte, Nordeste, Sudeste e Sul pela
-  população do Censo 2022 do IBGE (Instituto Brasileiro de Geografia e
-  Estatística), com o Centro-Oeste somado ao Sudeste.
+- A divisão da demanda conforme a participação de cada região nas vendas
+  nacionais de gasolina C de 2025, com o Centro-Oeste somado ao Sudeste.
 - O FUT (fator de utilização total): piso de 94% e teto de 100%. O
   cenário 9 muda o teto.
 - A previsão do ano: o planejador conhece desde janeiro a demanda de
@@ -73,7 +72,8 @@ semente derivada dela e do próprio papel (cenário, execução e
 refinaria), então o resultado não depende da ordem em que as execuções
 paralelas terminam. Sem semente informada, a bateria sorteia uma. A
 semente fica na coluna `seed` do manifesto e no início de `report.md`.
-Rodar de novo com a mesma semente reproduz todos os CSV byte a byte.
+A semente permite reproduzir os sorteios. Calcule as comparações
+pareadas com os resultados da mesma bateria.
 
 `manifest.csv` tem uma linha por execução.
 `<cenario>/run_XX.csv` tem uma linha por refinaria e dia. Planta fora do
@@ -87,13 +87,19 @@ como no painel.
 
 ## Cenários
 
-### 1. rendimento_minimo
+### 1. referencia
+
+O controle. As 11 plantas ficam no ar, o rendimento muda todo dia,
+a demanda segue o dado curado, e rendimento e falha usam os sorteios
+comuns da execução. Os outros cenários mudam uma coisa em relação a este.
+
+### 2. rendimento_minimo
 
 Todas as refinarias ficam no ar. Em todos os dias, cada uma rende o
 menor rendimento mensal positivo que teve em 2025. O rendimento é o
 mesmo em todas as execuções. Só os sorteios de falha dos comboios mudam.
 
-### 2. paradas_produtivas
+### 3. paradas_produtivas
 
 Cada execução sorteia duas das quatro refinarias que mais produziram
 gasolina A em 2025 e as tira do modelo por três meses consecutivos. O
@@ -107,12 +113,6 @@ execuções. A demanda é redistribuída entre as que ficam.
 | REPAR | 4,0 milhões de m³ |
 | REFMAT | 3,4 milhões de m³ |
 | REVAP | 2,9 milhões de m³ |
-
-### 3. referencia
-
-O controle. As 11 plantas ficam no ar, o rendimento muda todo dia,
-a demanda segue o dado curado, e rendimento e falha usam os sorteios
-comuns da execução. Os outros cenários mudam uma coisa em relação a este.
 
 ### 4. choque_demanda
 
@@ -169,6 +169,24 @@ repetições do mesmo teto, e a tabela por teto do relatório traz média e
 desvio padrão de cada um, com o IC 95% em `scenario_ceiling.csv`. A execução $n$ usa os mesmos rendimentos e as mesmas
 taxas de falha da execução $n$ da referência, que tem teto de 100%.
 
+### 10. ream_rpcc_historico
+
+Em cada mês de 2025, a REAM e a RPCC usam a razão entre a produção
+observada de gasolina A e o petróleo processado, segundo os dados
+curados da ANP. Cada refinaria opera nos meses em que esse rendimento
+é positivo e válido. O refino é suspenso nos meses em que o
+rendimento é zero ou não pode ser usado, por ausência de petróleo
+processado ou por exceder 100%. Não há substituição pela média nacional
+para essas duas refinarias nesse cenário.
+
+Com os dados atuais, a REAM não refina durante o ano e a RPCC refina
+de julho a outubro. Ambas podem receber e armazenar gasolina o ano
+inteiro. O combustível recebido pode atender à demanda regional, e
+nos dias sem refino a planta fica fora do cálculo de capacidade
+produtiva e de FUT. As demais refinarias mantêm os rendimentos
+sorteados da referência pareada. A regra de FUT, a demanda e os
+sorteios das taxas de falha são os da referência.
+
 ## Arquivos
 
 Colunas de `manifest.csv`:
@@ -180,7 +198,7 @@ Colunas de `manifest.csv`:
 | `yield_mode` | Como o rendimento foi escolhido |
 | `demand_adjustment_pct` | Ajuste de demanda único, em % |
 | `transit_days` | Sempre `par`: o prazo vem da estrada de cada par |
-| `availability`, `offline_refineries`, `offline_months` | Regra de plantas no ar, quais saíram e em que meses |
+| `availability`, `offline_refineries`, `offline_months` | Regra de disponibilidade e meses de parada. No cenário 10, `offline_refineries` detalha as paradas por mês, no formato `mês:REFINARIA+REFINARIA` |
 | `fut_lock` | Teto de FUT da execução |
 | `annual_demand_m3`, `annual_production_m3` | Demanda e gasolina A produzida no ano |
 | `annual_served_demand_m3`, `annual_deficit_m3`, `annual_coverage` | Demanda atendida, déficit e cobertura nacional do ano |
@@ -304,9 +322,9 @@ A diferença é 34 erros padrão, e o relatório mostra -4,54 *.
 
 **O asterisco e a correção de Holm.** O valor p é a chance de ver uma
 diferença desse tamanho, ou maior, se o cenário não mudasse nada. O
-relatório faz 221 comparações: 7 cenários e 10 tetos, cada um com 13
-medidas. Com tantas comparações, umas 11 passariam de 0,05 por puro
-acaso. A correção de Holm compensa isso: ela multiplica os valores p,
+relatório da bateria histórica faz 221 comparações: 7 cenários e 10
+tetos, cada um com 13 medidas. Com o cenário 10, a família planejada
+passa a ter 234 comparações. A correção de Holm compensa isso: ela multiplica os valores p,
 começando pelo menor, pelo número de comparações que ainda restam. O
 asterisco só aparece quando o p corrigido fica abaixo de 0,05.
 
@@ -354,9 +372,9 @@ O relatório tem estas seções:
 - **Referência contra o Histórico 2025:** produção, demanda, saldo e FUT.
 - **Cobertura do Histórico 2025 com as mesmas simplificações:** a
   cobertura nacional do Histórico, produção observada sobre a demanda, e
-  a cobertura efetiva dele. A demanda regional segue a população do
-  Censo 2022. Ao lado, a autossuficiência de cada região no Histórico e
-  na referência.
+  a cobertura efetiva dele. A demanda regional usa os mesmos pesos
+  da bateria analisada. Ao lado, a autossuficiência de cada região no
+  Histórico e na referência.
 
   A cobertura efetiva do Histórico é um intervalo, e não um valor único,
   porque a ANP informa quanto cada refinaria produziu, mas não quanta

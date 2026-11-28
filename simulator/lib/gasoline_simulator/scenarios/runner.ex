@@ -35,6 +35,7 @@ defmodule GasolineSimulator.Scenarios.Runner do
       solver_opts: Keyword.take(opts, [:timeout, :task_supervisor]),
       min_year_ms: Keyword.get(opts, :min_year_ms, @default_min_year_ms),
       alive_ids: Keyword.get(opts, :alive_ids, &default_alive_ids/1),
+      receive_when_offline_ids: Keyword.get(opts, :receive_when_offline_ids, []),
       on_day: Keyword.get(opts, :on_day, fn _day -> :ok end),
       burst: Keyword.get(opts, :burst_utilization_ratio, Problem.burst_utilization_ratio()),
       sustainable:
@@ -80,10 +81,14 @@ defmodule GasolineSimulator.Scenarios.Runner do
     days
     |> Enum.with_index(1)
     |> Enum.reduce_while(empty_year(ctx), fn {day, index}, state ->
-      {present, landed, landed_by_region, landed_by_plant} =
-        Logistics.landed(ctx.alive_ids.(day), day, ctx.run_id)
+      refining_ids = ctx.alive_ids.(day)
+      receiving_only_ids = ctx.receive_when_offline_ids -- refining_ids
 
-      alive = MapSet.new(present)
+      {present, landed, landed_by_region, landed_by_plant} =
+        Logistics.landed(refining_ids ++ receiving_only_ids, day, ctx.run_id)
+
+      alive = MapSet.new(present -- receiving_only_ids)
+      receiving_only = receiving_only_plants(ctx, day, present, receiving_only_ids)
       opening_by_id = opening_stock(ctx.run_id)
       open_plants(alive, ctx)
       rejoin_plants(state.prior, alive, ctx.run_id)
@@ -102,7 +107,7 @@ defmodule GasolineSimulator.Scenarios.Runner do
         )
         |> maybe_dispatch(
           day,
-          present,
+          {present, receiving_only},
           ctx,
           state.carried_deficit,
           landed_by_region,
@@ -131,10 +136,18 @@ defmodule GasolineSimulator.Scenarios.Runner do
     end
   end
 
+  defp receiving_only_plants(_ctx, _day, _present, []), do: []
+
+  defp receiving_only_plants(ctx, day, present, ids) do
+    ctx.year_data.refineries_by_day
+    |> Map.fetch!(day)
+    |> Enum.filter(&(&1.id in ids and &1.id in present))
+  end
+
   defp maybe_dispatch(
          %{status: :ok} = result,
          day,
-         present,
+         {present, receiving_only},
          ctx,
          _carried_deficit,
          landed_by_region,
@@ -152,7 +165,8 @@ defmodule GasolineSimulator.Scenarios.Runner do
         ctx.run_id,
         ctx.failure_pct,
         closed_pairs(ctx, day),
-        landed_by_plant
+        landed_by_plant,
+        receiving_only
       )
 
     opening_by_region = by_region(opening_by_id)
@@ -170,7 +184,7 @@ defmodule GasolineSimulator.Scenarios.Runner do
   defp maybe_dispatch(
          result,
          _day,
-         _present,
+         _logistics_plants,
          _ctx,
          carried_deficit,
          _landed_by_region,

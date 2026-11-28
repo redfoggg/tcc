@@ -17,7 +17,7 @@ NIF (função nativa implementada fora da BEAM) gerado pelo Rustler.
 |---|---|
 | `Data.Repository` | Lê demanda, capacidade, outras cargas e rendimentos mensais dos CSVs |
 | `Data.Catalog` | Nomes e UFs (unidades da federação) das 11 refinarias |
-| `Data.Regions` | População de cada região e a região de cada refinaria |
+| `Data.Regions` | Pesos de demanda por vendas regionais e região de cada refinaria |
 | `Data.Historical` | Lê `historical_2025_summary.json` |
 | `Refineries.Fleet` | Sobe e derruba a árvore de uma execução: plantas, supervisor de comboios e comboios |
 | `Refineries.Plant` | GenServer de uma refinaria dentro de uma execução: tanque, rampa, envio de comboios, contagem de perdas e pausa de rota |

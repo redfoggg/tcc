@@ -92,6 +92,9 @@ defmodule GasolineSimulator.Data.Repository do
 
   defp to_refinery_attrs(capacity_row, monthly_yields, national_average) do
     catalog_entry = Catalog.find(capacity_row["refinery_code"])
+    yields = Map.fetch!(monthly_yields, capacity_row["refinery_code"])
+    month = capacity_row["month"]
+    {^month, observed_yield} = List.keyfind(yields, month, 0, {month, nil})
 
     %{
       id: capacity_row["refinery_code"],
@@ -100,7 +103,8 @@ defmodule GasolineSimulator.Data.Repository do
       capacity_m3: 0.0,
       processing_capacity_m3: parse_float(capacity_row["capacity_m3_month"]),
       other_charges_m3: parse_float(capacity_row["other_charges_m3"]),
-      observed_monthly_yields: Map.fetch!(monthly_yields, capacity_row["refinery_code"]),
+      observed_monthly_yield: observed_yield,
+      observed_monthly_yields: Enum.map(yields, &elem(&1, 1)),
       national_average_yield: national_average
     }
   end
@@ -132,7 +136,7 @@ defmodule GasolineSimulator.Data.Repository do
           production = Map.fetch!(production_by_key, {id, row["month"]})
 
           if usable_for_yield?(production, throughput) do
-            [production / throughput]
+            [{row["month"], production / throughput}]
           else
             []
           end
@@ -155,7 +159,8 @@ defmodule GasolineSimulator.Data.Repository do
 
   defp usable_for_yield?(_production, throughput) when throughput <= 0.0, do: false
 
-  defp usable_for_yield?(production, throughput), do: production / throughput <= 1.0
+  defp usable_for_yield?(production, throughput),
+    do: production >= 0.0 and production <= throughput
 
   defp month_index(month_key),
     do: month_key |> String.split("-") |> List.last() |> String.to_integer()

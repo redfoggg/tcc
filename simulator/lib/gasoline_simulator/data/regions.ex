@@ -1,20 +1,27 @@
 defmodule GasolineSimulator.Data.Regions do
   alias GasolineSimulator.Data.Catalog
 
-  # IBGE 2022 Census. Center-West has no refinery in the catalog, so its
-  # population is merged into the Southeast demand region.
-  @north_population 17_354_884
-  @northeast_population 54_658_515
-  @southeast_population 84_840_113
-  @center_west_population 16_289_538
-  @south_population 29_937_706
+  @ids [:north, :northeast, :southeast, :south]
+  @sales_filename "anp_2025_regional_gasoline_c_sales.json"
+  @sales_path Path.expand("../../../data/curated/#{@sales_filename}", __DIR__)
+  @external_resource @sales_path
+  @sales_source File.read!(@sales_path)
 
-  @population %{
-    north: @north_population,
-    northeast: @northeast_population,
-    southeast: @southeast_population + @center_west_population,
-    south: @south_population
-  }
+  %{"year" => 2025, "national_sales_liters" => total, "sales_liters" => sales} =
+    Jason.decode!(@sales_source)
+
+  volumes = Map.values(sales)
+
+  unless MapSet.new(Map.keys(sales)) == MapSet.new(@ids, &Atom.to_string/1) and
+           is_integer(total) and total > 0 and
+           Enum.all?(volumes, &(is_integer(&1) and &1 > 0)) and
+           Enum.sum(volumes) == total do
+    raise ArgumentError, "Invalid 2025 ANP regional sales totals"
+  end
+
+  @demand_shares Map.new(@ids, fn region ->
+                   {region, Map.fetch!(sales, Atom.to_string(region)) / total}
+                 end)
 
   @uf %{
     "AC" => :north,
@@ -46,13 +53,15 @@ defmodule GasolineSimulator.Data.Regions do
     "SC" => :south
   }
 
-  def ids, do: Map.keys(@population)
+  def ids, do: Map.keys(@demand_shares)
 
   def of_plant(id), do: Map.fetch!(@uf, Catalog.find(id).uf)
 
   def demand(national_m3, region) when is_number(national_m3) do
-    national_m3 * (@population[region] / total_population())
+    national_m3 * Map.fetch!(@demand_shares, region)
   end
 
-  defp total_population, do: Enum.sum(Map.values(@population))
+  def write_study_input!(output_dir) do
+    File.write!(Path.join(output_dir, @sales_filename), @sales_source, [:exclusive])
+  end
 end

@@ -24,16 +24,16 @@ Código: `docs/model_runtime.md`.
 | $r$ | Região de demanda: Norte, Nordeste, Sudeste ou Sul |
 | $F_{r,d}$ | Refinarias de $F_d$ que ficam na região $r$ |
 
-| Região | Refinarias | População (Censo 2022 do IBGE) | Fatia $s_r$ |
+| Região | Refinarias | Vendas de gasolina C em 2025 (litros) | Fatia $s_r$ |
 |---|---|---:|---:|
-| Norte | REAM | 17.354.884 | 8,55% |
-| Nordeste | REFMAT, RPCC | 54.658.515 | 26,91% |
-| Sudeste | RECAP, REDUC, REGAP, REPLAN, REVAP, RPBC | 101.129.651 | 49,80% |
-| Sul | REFAP, REPAR | 29.937.706 | 14,74% |
+| Norte | REAM | 3.604.349.790 | 7,726% |
+| Nordeste | REFMAT, RPCC | 10.068.172.132 | 21,580% |
+| Sudeste e Centro-Oeste | RECAP, REDUC, REGAP, REPLAN, REVAP, RPBC | 22.410.809.021 | 48,036% |
+| Sul | REFAP, REPAR | 10.570.953.608 | 22,658% |
 
-IBGE é o Instituto Brasileiro de Geografia e Estatística. O Sudeste soma
-84.840.113 habitantes do próprio Sudeste e 16.289.538 do Centro-Oeste,
-que não tem refinaria no catálogo. O total é 203.080.756. Os nomes de
+O Sudeste incorpora as vendas do Centro-Oeste, que não tem refinaria
+no catálogo. Os pesos em uso são calculados com os volumes inteiros
+da Tabela 3.5 da ANP. Os nomes de
 cada sigla de refinaria estão em `docs/refinery_distances.md`. A LUBNOR,
 refinaria de lubrificantes do Nordeste, fica de fora porque não produz
 gasolina A.
@@ -70,7 +70,8 @@ D_{r,d} = s_r \, D_d
 $$
 
 $D_d$ é a demanda do país no dia e $D_{r,d}$ é a parte da região $r$. A
-fatia $s_r$ é a população da região dividida pela do país. No cenário de
+fatia $s_r$ é a razão entre as vendas anuais de gasolina C da região e
+as vendas nacionais em 2025. No cenário de
 demanda mensal, $a$ muda a cada mês.
 
 ## Rendimento

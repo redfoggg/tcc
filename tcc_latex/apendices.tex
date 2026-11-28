@@ -519,10 +519,14 @@ Código~\ref{cod:runner-preparacao-diaria}.
   caption={Reconhecimento das chegadas e preparação das refinarias para o dia},
   label={cod:runner-preparacao-diaria}
 ]
-{present, landed, landed_by_region, landed_by_plant} =
-  Logistics.landed(ctx.alive_ids.(day), day, ctx.run_id)
+refining_ids = ctx.alive_ids.(day)
+receiving_only_ids = ctx.receive_when_offline_ids -- refining_ids
 
-alive = MapSet.new(present)
+{present, landed, landed_by_region, landed_by_plant} =
+  Logistics.landed(refining_ids ++ receiving_only_ids, day, ctx.run_id)
+
+alive = MapSet.new(present -- receiving_only_ids)
+receiving_only = receiving_only_plants(ctx, day, present, receiving_only_ids)
 opening_by_id = opening_stock(ctx.run_id)
 open_plants(alive, ctx)
 rejoin_plants(state.prior, alive, ctx.run_id)
@@ -533,7 +537,10 @@ A função \texttt{Logistics.landed} retorna as refinarias que
 responderam à consulta (\texttt{present}) e o volume total recebido em
 comboios naquele dia (\texttt{landed}). Os outros dois valores
 discriminam esse volume por região e por refinaria e são utilizados no
-planejamento.
+planejamento. A variável \texttt{alive} contém as refinarias
+disponíveis para refino. No Cenário~2, \texttt{receiving\_only}
+identifica as unidades da \ac{REAM} e da \ac{RPCC} que podem receber
+comboios enquanto o refino está suspenso.
 
 O crédito das chegadas no estoque ocorre em um momento posterior ao
 seu reconhecimento: o volume esperado é informado ao planejador, mas
@@ -602,8 +609,8 @@ Result.from_solver(problem, Solver.solve(Problem.to_solver_input(problem), ctx.s
 {\footnotesize Fonte: Elaborado pelo autor.\par}
 
 O planejamento define quanto processar com base em um rendimento
-estimado a partir dos dias anteriores, mas o rendimento efetivo de
-cada dia é sorteado. Por isso, a \emph{produção planejada} e a
+estimado a partir dos dias anteriores, enquanto a execução usa o
+rendimento sorteado ou o observado no mês, conforme o cenário. Por isso, a \emph{produção planejada} e a
 \emph{produção realizada} geralmente diferem, e o rendimento estimado
 precisa ser atualizado ao final de cada dia, conforme o
 Código~\ref{cod:runner-atualizacao-rendimento}.
@@ -675,6 +682,9 @@ end
 
 A segunda é o despacho de novos comboios, de acordo com os excedentes
 e déficits das refinarias, conforme o Código~\ref{cod:runner-despachos}.
+As refinarias disponíveis apenas para recebimento são incluídas entre
+os destinos elegíveis. A entrada de gasolina nessas refinarias é
+creditada no estoque e pode atender à demanda regional.
 
 \begin{lstlisting}[
   style=elixir,
@@ -692,7 +702,8 @@ credit_landed(landed_by_plant, ctx.run_id)
     ctx.run_id,
     ctx.failure_pct,
     closed_pairs(ctx, day),
-    landed_by_plant
+    landed_by_plant,
+    receiving_only
   )
 \end{lstlisting}
 {\footnotesize Fonte: Elaborado pelo autor.\par}
@@ -1023,6 +1034,14 @@ cargas, verifica se sua soma confere com o processamento total e
 atualiza os rendimentos e o resumo histórico. As outras cargas ocupam
 capacidade e entram no cálculo do \ac{FUT}, mas ficam fora do
 denominador do rendimento de gasolina.
+
+As vendas de gasolina C por unidade da Federação foram agregadas a
+partir da Tabela~3.5 do Anuário Estatístico da \ac{ANP}
+\cite{anp-vendas-regionais2025}. Os totais anuais de 2025 são
+armazenados em litros inteiros em um arquivo JSON no diretório
+\texttt{data/curated}. O simulador usa esses totais para calcular
+os pesos regionais e guarda uma cópia do arquivo junto ao manifesto
+de cada nova bateria, que é usada também na análise em Python.
 
 Os arquivos resultantes fornecem demanda, capacidade, processamento e
 produção, com campos de proveniência que distinguem valores observados

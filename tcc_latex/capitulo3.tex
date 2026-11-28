@@ -291,7 +291,6 @@
 % Cada cenário resolve os 365 dias de 2025 com o mesmo modelo de planejamento, ficam fixos:
 % \begin{itemize}
 %     \item As 11 refinarias do catálogo.
-%     \item A divisão de demanda entre Norte, Nordeste, Sudeste e Sul, tirado de uma estimativa pelo censo de 2022 do IBGE, com Centro-Oeste sendo somado ao Sudeste.
 %     \item \ac{FUT} com piso de $94\%$ e teto de $100\%$\footnote{Exceto no cenário 9}
 %     \item O tempo que cada comboio leva para cada rota
 %     \item A taxa sorteada de falhas de entrega dos comboios para cada uma das rotas\footnote{Exceto no cenário 7}
@@ -544,12 +543,12 @@ limites operacionais das instalações.
 Na terceira, a execução desse
 planejamento é simulada ao longo dos 365 dias de 2025, com rendimentos
 e falhas de transporte sorteados, em um cenário de referência e em
-oito cenários adversos, cada um repetido 100 vezes. 
+nove cenários alternativos, cada um repetido 100 vezes.
 
-Na quarta, os indicadores resultantes, com destaque para a cobertura efetiva da 
-demanda, são comparados ao cenário de referência por meio de testes t
-pareados com correção de Holm para múltiplas comparações, e
-contextualizados frente à produção efetivamente registrada em 2025.
+Na quarta, os indicadores dos cenários alternativos, com destaque
+para a cobertura efetiva da demanda, são comparados ao Cenário~1 por
+meio de testes t pareados com ajuste de Holm. Os dados históricos de
+2025 contextualizam os resultados do Cenário~1.
 As seções seguintes detalham cada uma dessas etapas.
 
 \section{Função objetivo do planejamento diário}
@@ -883,6 +882,20 @@ a demanda de gasolina A foi obtida descontando-se essa fração das
 vendas mensais de gasolina C. Essa demanda é comparada à produção
 observada em 2025 nas 11 refinarias consideradas.
 
+A demanda diária nacional é repartida de acordo com a participação
+de cada região nas vendas anuais de gasolina C em 2025, segundo a
+Tabela~3.5 do Anuário Estatístico da \ac{ANP}
+\cite{anp-vendas-regionais2025}. O Centro-Oeste é agregado ao Sudeste
+porque nenhuma das refinarias do catálogo está no Centro-Oeste.
+Se $V_r$ é o volume vendido na região $r$, aplica-se
+\begin{equation}
+D_{r,d} = \frac{V_r}{\sum_{r'} V_{r'}}\, D_d,
+\end{equation}
+em que $D_d$ é a demanda nacional do dia $d$. Os pesos usados em
+cada dia são de aproximadamente $7{,}73\%$ para o Norte,
+$21{,}58\%$ para o Nordeste, $48{,}04\%$ para Sudeste e Centro-Oeste
+em conjunto e $22{,}66\%$ para o Sul.
+
 A Tabela~\ref{tab-refinarias-dados-2025} identifica as refinarias
 incluídas no modelo e as respectivas operadoras em 2025
 \cite{petrobras-form20f2025,atem-ream2025,acelen-sustentabilidade2025,brava-resultados3t25}.
@@ -923,18 +936,21 @@ O modelo adota as seguintes hipóteses:
     \item \textbf{Operação das refinarias com produção interrompida.}
     Como o objetivo é avaliar o potencial da capacidade instalada sob
     planejamento, a \ac{REAM} e a \ac{RPCC} são consideradas disponíveis
-    na referência. A regra de substituição de rendimentos nulos aplica-se
-    a essas refinarias conforme descrito a seguir.
+    para refino no Cenário~1. A substituição de rendimentos nulos aplica-se
+    aos cenários com rendimentos sorteados. O Cenário~2 usa o rendimento
+    mensal observado das duas unidades.
 
-    \item \textbf{Disponibilidade.} Todas as refinarias permanecem
-    disponíveis durante o ano inteiro, exceto nos cenários que
-    simulam paradas (Seção~\ref{sec:cenarios}).
+    \item \textbf{Disponibilidade.} As 11 refinarias ficam disponíveis
+    na referência. Nos cenários com paradas, a disponibilidade varia
+    conforme a Seção~\ref{sec:cenarios}. No Cenário~2, a suspensão do
+    refino da \ac{REAM} ou da \ac{RPCC} preserva seu papel no
+    recebimento de gasolina.
 
     \item \textbf{Cargas processadas.} Apenas o petróleo entra no
     cálculo de rendimento, pois a \ac{ANP} não discrimina a produção
     de gasolina por matéria-prima. A gasolina produzida pela refinaria
     $i$ no dia $d$ é, portanto, $G_{i,d} = R_{i,d}\,P_{i,d}$, em que
-    $R_{i,d}$ é o rendimento sorteado.
+    $R_{i,d}$ é o rendimento aplicado naquele dia.
 
     \item \textbf{Teto de utilização.} Embora o \ac{FUT} possa superar
     $100\%$ na prática, o teto adotado é $100\%$, o que torna os
@@ -957,9 +973,9 @@ O modelo adota as seguintes hipóteses:
 Para cada refinaria, os rendimentos históricos mensais são calculados
 dividindo a produção de gasolina A pelo volume de petróleo processado.
 São descartados os meses sem processamento de petróleo e os
-rendimentos superiores a $100\%$. A cada dia simulado, sorteia-se
-com igual probabilidade uma das observações restantes da própria
-refinaria. Assim, o sorteio é discreto e usa a distribuição empírica
+rendimentos superiores a $100\%$. Nos cenários com sorteio,
+seleciona-se a cada dia, com igual probabilidade, uma das
+observações restantes da própria refinaria. Assim, o sorteio é discreto e usa a distribuição empírica
 dos valores mensais de 2025, incluindo rendimentos nulos. Quando o
 valor sorteado é nulo ou a lista está vazia, usa-se o rendimento
 nacional médio de aproximadamente $26{,}85\%$. Na \ac{REAM}, as
@@ -1004,13 +1020,15 @@ Volume total de gasolina A produzido pelas refinarias no ano.\\
 \hline
 \ac{FUT} (\%) &
 Razão entre a carga total processada e a capacidade nominal acumulada
-no ano para as 11 refinarias, expressa em porcentagem.
+nos dias em que cada refinaria está disponível para refino, expressa
+em porcentagem.
 \[
 100\times
 \frac{\sum_{i,d}\left(P_{i,d}+Q_{i,d}\right)}
      {\sum_{i,d}K_{i,d}}
 \]
-A carga total inclui petróleo e outras cargas processadas.\\
+As somas incluem os pares $(i,d)$ com refino disponível. A carga
+total inclui petróleo e outras cargas processadas.\\
 \hline
 Perdas ($10^6\,\mathrm{m^3}$) &
 Volume perdido em comboios com falha de entrega.\\
@@ -1062,55 +1080,73 @@ balanço anual, ela não garante atendimento contínuo ao longo do ano.
 
 \section{Desenho experimental}
 
-Os resultados simulados são comparados entre si e com o histórico de
-2025, denominado \textbf{controle}, que corresponde à produção
-efetivamente registrada pela \ac{ANP} nas refinarias consideradas.
+O Cenário~1 é a referência para as comparações estatísticas das
+condições simuladas. O Histórico 2025, denominado \textbf{controle
+histórico}, baseia-se nos dados registrados pela \ac{ANP} para as
+refinarias selecionadas. O controle histórico é comparado apenas
+com o Cenário~1, de forma descritiva.
 
-Cada cenário é executado 100 vezes, totalizando 900 execuções. Cada
+Cada cenário é executado 100 vezes, totalizando 1.000 execuções. Cada
 execução resolve os 365 dias de 2025 com o mesmo modelo de
 planejamento. Entre os cenários, permanecem fixos:
 \begin{itemize}
     \item as 11 refinarias consideradas;
-    \item a divisão da demanda entre Norte, Nordeste, Sudeste e Sul,
-    estimada a partir do Censo Demográfico de 2022 do IBGE, com o
-    Centro-Oeste somado ao Sudeste;
-    \item o \ac{FUT} com piso de $94\%$ e teto de $100\%$, exceto no
-    Cenário~9;
+    \item os pesos regionais calculados a partir das vendas de
+    gasolina C da \ac{ANP}, conforme a Seção~\ref{sec:hipoteses-dados};
+    \item as regras usuais de utilização, com piso de base de $94\%$
+    em operação normal e teto de $100\%$, modificados no Cenário~10;
     \item o tempo de viagem dos comboios em cada rota;
     \item a taxa de falha de entrega sorteada para cada rota, exceto
-    no Cenário~7;
-    \item os rendimentos sorteados, exceto no Cenário~1.
+    no Cenário~8;
+    \item os rendimentos sorteados, salvo na \ac{REAM} e na \ac{RPCC}
+    no Cenário~2 e no conjunto das refinarias no Cenário~3.
 \end{itemize}
 
-Os valores aleatórios de uma mesma execução são reutilizados em todos
-os cenários: a execução $k$ do Cenário~1 usa as mesmas taxas de falha
-sorteadas na execução $k$ da referência, e assim por diante. Essa
-técnica, conhecida como \emph{números aleatórios comuns}
-\cite{law2015}, faz com que as diferenças entre cenários reflitam as
-alterações impostas, e não variações de sorteio, e é o que justifica
-a comparação pareada descrita na Seção~\ref{sec:tratamento}.
-
-% VERIFICAR: a divisão regional da demanda por população é uma
-% aproximação; o Anuário da ANP traz vendas de gasolina C por região
-% e UF, que dariam uma divisão mais fiel.
+A execução $k$ de cada cenário é pareada com a execução $k$ do
+Cenário~1. Os pares compartilham os sorteios de rendimento e taxas
+de falha, salvo quando o cenário altera um desses parâmetros.
+O uso de \emph{números aleatórios comuns} \cite{law2015} reduz a
+variação devida a esses sorteios na comparação descrita na
+Seção~\ref{sec:tratamento}.
 
 \section{Cenários}
 \label{sec:cenarios}
 
 Para avaliar a resiliência do planejamento, foram definidos um
-cenário de referência e oito cenários adversos.
+cenário de referência e nove cenários alternativos.
 
-% Sugestão: numerar a referência como Cenário 0 ou 1. Mantive a
-% numeração original para não desalinhar com as tabelas de resultados.
+\subsection{Cenário 1 -- Referência}
+\label{sec:cenario-referencia}
 
-\subsection{Cenário 1 -- Rendimento mínimo}
+As 11 refinarias ficam disponíveis para refino durante os 365 dias.
+O cenário utiliza a demanda-base e os sorteios comuns de rendimentos
+e taxas de falha. Os demais cenários são comparados a essa referência.
+
+\subsection{Cenário 2 -- REAM e RPCC com rendimentos históricos}
+\label{sec:cenario-ream-rpcc}
+
+Para a \ac{REAM} e a \ac{RPCC}, utiliza-se o rendimento observado em
+cada mês de 2025, dado pela razão entre a produção de gasolina A e o
+volume de petróleo processado. O refino é suspenso no mês quando o
+rendimento é nulo, quando não há petróleo processado ou quando a
+razão supera $100\%$. As duas refinarias podem receber e armazenar
+gasolina ao longo de todo o ano, inclusive nos meses sem refino.
+
+Com os dados utilizados, a \ac{REAM} fica o ano inteiro sem refinar
+e a \ac{RPCC} refina de julho a outubro, com rendimentos mensais
+entre $0{,}19\%$ e $0{,}60\%$. As demais refinarias usam os
+rendimentos sorteados da execução correspondente da referência.
+A demanda, as regras de utilização e as taxas de falha são as
+mesmas da referência.
+
+\subsection{Cenário 3 -- Rendimento mínimo}
 
 Em todas as execuções desse cenário, $R_{i,d}$ é fixado no menor
 rendimento mensal positivo válido de 2025 da refinaria $i$. Caso a
 refinaria não possua rendimento positivo válido, utiliza-se a média
 nacional de aproximadamente $26{,}85\%$.
 
-\subsection{Cenário 2 -- Paradas produtivas}
+\subsection{Cenário 4 -- Paradas produtivas}
 
 Simulam-se paradas de três meses consecutivos em duas das quatro
 refinarias com maior produção de gasolina A em 2025:
@@ -1126,25 +1162,19 @@ e o mês de início é sorteado uniformemente entre janeiro e outubro.
 As duas refinarias ficam indisponíveis simultaneamente durante o mesmo
 período de três meses consecutivos.
 
-\subsection{Cenário 3 -- Referência}
-
-As 11 refinarias operam durante os 365 dias, com os sorteios comuns
-de rendimento e de falhas. Os demais cenários alteram variáveis a
-partir deste.
-
-\subsection{Cenário 4 -- Choque de demanda}
+\subsection{Cenário 5 -- Choque de demanda}
 
 Idêntico à referência, exceto pela demanda, acrescida de $15\%$ em
 todos os dias do ano.
 
-\subsection{Cenário 5 -- Demanda mensal variável}
+\subsection{Cenário 6 -- Demanda mensal variável}
 
 Em cada execução, sorteia-se, de forma independente para cada mês,
 um ajuste percentual de uma distribuição uniforme discreta entre
 $-1\%$ e $+15\%$, em passos de um ponto percentual. O mesmo ajuste é
 aplicado à demanda-base de todos os dias daquele mês.
 
-\subsection{Cenário 6 -- Manutenção escalonada}
+\subsection{Cenário 7 -- Manutenção escalonada}
 
 Cada execução sorteia uma ordem das 11 refinarias, e cada uma fica
 parada durante um mês, na ordem sorteada. Assim, em todos os meses há
@@ -1152,7 +1182,7 @@ exatamente uma refinaria parada. Como o ano tem 12 meses, uma das
 refinarias, também sorteada, para duas vezes, e esses meses podem ser
 consecutivos.
 
-\subsection{Cenário 7 -- Alta falha de remessa}
+\subsection{Cenário 8 -- Alta falha de remessa}
 
 As taxas de falha de entrega, que nos demais cenários ficam entre
 $1\%$ e $5\%$ por rota, são elevadas para valores entre $41\%$ e
@@ -1165,7 +1195,7 @@ despacho por ela. Nesse caso, a refinaria tenta enviar a carga por outra
 rota disponível ou, se o envio não for possível, mantém o volume em
 estoque.
 
-\subsection{Cenário 8 -- Rotas bloqueadas}
+\subsection{Cenário 9 -- Rotas bloqueadas}
 
 O catálogo de distâncias cobre os $\binom{11}{2} = 55$ pares de
 refinarias. As remessas são feitas entre regiões distintas, o que
@@ -1179,7 +1209,7 @@ distintas dessa lista e o mês inicial, entre janeiro e novembro.
 As duas rotas ficam bloqueadas em ambos os sentidos durante os
 mesmos dois meses consecutivos.
 
-\subsection{Cenário 9 -- Variação do teto de \ac{FUT}}
+\subsection{Cenário 10 -- Variação do teto de \ac{FUT}}
 
 O teto de \ac{FUT} varia de $80\%$ a $98\%$, em passos de dois pontos
 percentuais, com 10 execuções por nível. Nos níveis em que o teto
@@ -1244,7 +1274,7 @@ t_{\text{calc}} = \frac{\bar{d}}{\frac{s_d}{\sqrt{n}}},
 em que $\bar{d}$ e $s_d$ são a média e o desvio padrão das diferenças
 pareadas. Assim, $t_{\text{calc}}$ expressa a distância entre a
 diferença média observada e zero em unidades de erro padrão. Para os
-cenários 1 a 8, $n = 100$; no Cenário~9, cada nível de teto tem
+cenários 2 a 9, $n = 100$; no Cenário~10, cada nível de teto tem
 $n = 10$.
 
 O valor crítico $t_{\text{crít}}$ é tal que
@@ -1255,7 +1285,7 @@ em que $f_{n-1}$ é a densidade da distribuição t com $n-1$ graus de
 liberdade. Para $n = 10$, $t_{\text{crít}} \approx 2{,}262$; para
 $n = 100$, $t_{\text{crít}} \approx 1{,}984$.
 
-Com $n = 10$ por nível do Cenário~9, o teste é mais sensível a
+Com $n = 10$ por nível do Cenário~10, o teste é mais sensível a
 desvios da normalidade das diferenças pareadas. O teste de
 Shapiro--Wilk é usado como diagnóstico, e o teste t pareado é
 mantido como método de comparação quando a estatística é estimável.
@@ -1264,7 +1294,7 @@ Quando as diferenças pareadas são constantes dentro da tolerância
 numérica, a diferença média observada é apresentada de forma
 descritiva. A estatística t, o intervalo de confiança da diferença
 média e os valores $p$ bruto e ajustado ficam sem estimativa. Essas
-comparações continuam contando para o total de 221 comparações
+comparações continuam contando para o total de 234 comparações
 planejadas no ajuste de Holm.
 
 \subsection{Valor \texorpdfstring{$p$}{p} bruto}
@@ -1280,8 +1310,8 @@ comparação, e o trabalho realiza várias, é denominado $p$ bruto.
 
 \subsection{Valor \texorpdfstring{$p$}{p} ajustado por Holm}
 
-São comparadas à referência 17 condições (os cenários 1, 2 e 4 a 8,
-e os 10 níveis do Cenário~9) em 13 indicadores, totalizando 221
+São comparadas à referência 18 condições (os cenários 2 a 9
+e os dez níveis do Cenário~10) em 13 indicadores, totalizando 234
 comparações. O procedimento de Holm \cite{holm1979} ajusta os valores
 $p$ de modo a manter em $5\%$ a probabilidade de declarar ao menos
 uma diferença falsa em toda essa família de comparações (taxa de erro
@@ -1351,10 +1381,10 @@ Valor $p$ bruto &
 Evidência contra $H_0$ em uma comparação isolada.\\
 \hline
 Valor $p$ de Holm &
-Evidência contra $H_0$ controlando falsas detecções no conjunto das 221 comparações.\\
+Evidência contra $H_0$ controlando falsas detecções no conjunto das 234 comparações.\\
 \hline
-Comparação com o controle &
-Contextualiza a produção e a cobertura simuladas frente ao observado em 2025, dentro das simplificações do modelo.\\
+Comparação descritiva com o controle histórico &
+Contextualiza os resultados do Cenário~1 com os dados históricos de 2025.\\
 \hline
 \end{tabular}
 \legend{Fonte: Elaborado pelo autor.}

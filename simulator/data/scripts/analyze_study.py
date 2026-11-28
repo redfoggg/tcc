@@ -18,6 +18,7 @@ HISTORICAL = ROOT / "data" / "curated" / "historical_2025_summary.json"
 PRODUCTION = ROOT / "data" / "curated" / "anp_2025_gasoline_a_production_by_refinery_monthly.csv"
 REFERENCE = "referencia"
 CEILING = "mobilidade_fut"
+REGIONAL_SALES_FILENAME = "anp_2025_regional_gasoline_c_sales.json"
 CEILING_METRICS = (
     "annual_fut_pct",
     "production_mm3",
@@ -32,7 +33,7 @@ CAP_FUT_PCT = 99.5
 
 REGIONS = ("north", "northeast", "southeast", "south")
 REGION_LABELS = {"north": "Norte", "northeast": "Nordeste", "southeast": "Sudeste", "south": "Sul"}
-POPULATION = {
+LEGACY_POPULATION = {
     "north": 17_354_884,
     "northeast": 54_658_515,
     "southeast": 84_840_113 + 16_289_538,
@@ -104,7 +105,7 @@ def add_plant(plant, month, row):
     month["capacity_m3"] += capacity
 
 
-def run_metrics(path):
+def run_metrics(path, demand_shares):
     days = {}
     months = defaultdict(lambda: defaultdict(float))
     plants = defaultdict(lambda: defaultdict(float))
@@ -132,7 +133,7 @@ def run_metrics(path):
             for month, values in months.items()
         },
         "plants": plant_metrics(plants),
-        "regions": region_metrics(plants, ufs, stock, demand),
+        "regions": region_metrics(plants, ufs, stock, demand, demand_shares),
         "ufs": ufs,
     }
 
@@ -143,7 +144,7 @@ def plant_metrics(plants):
         plant: {
             "production_mm3": values["gasoline_m3"] / MEGA,
             "share_pct": values["gasoline_m3"] / total * 100,
-            "fut_pct": values["charge_m3"] / values["capacity_m3"] * 100,
+            "fut_pct": values["charge_m3"] / values["capacity_m3"] * 100 if values["capacity_m3"] else None,
             "cap_days": values["cap_days"],
             "offline_days": values["offline_days"],
         }
@@ -151,12 +152,32 @@ def plant_metrics(plants):
     }
 
 
-def regional_demand(demand_m3):
-    population = sum(POPULATION.values())
-    return {region: demand_m3 * POPULATION[region] / population for region in REGIONS}
+def regional_demand_shares(study):
+    path = study / REGIONAL_SALES_FILENAME
+    if not path.is_file():
+        # Historical manifests predate the ANP snapshot.
+        manifest = read_csv(study / "manifest.csv")
+        if not manifest or "regional_demand_basis" in manifest[0]:
+            raise ValueError("Study is missing its ANP regional sales snapshot")
+        total = sum(LEGACY_POPULATION.values())
+        return {region: LEGACY_POPULATION[region] / total for region in REGIONS}
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    total = data["national_sales_liters"]
+    sales = data["sales_liters"]
+    if (data["year"] != 2025 or type(total) is not int or total <= 0
+            or not isinstance(sales, dict) or set(sales) != set(REGIONS)
+            or any(type(value) is not int or value <= 0 for value in sales.values())
+            or sum(sales.values()) != total):
+        raise ValueError("Invalid 2025 ANP regional sales totals")
+    return {region: sales[region] / total for region in REGIONS}
 
 
-def region_metrics(plants, ufs, stock, demand_m3):
+def regional_demand(demand_m3, demand_shares):
+    return {region: demand_m3 * demand_shares[region] for region in REGIONS}
+
+
+def region_metrics(plants, ufs, stock, demand_m3, demand_shares):
     produced, held = defaultdict(float), defaultdict(float)
     for plant, values in plants.items():
         produced[UF_REGION[ufs[plant]]] += values["gasoline_m3"]
@@ -168,11 +189,11 @@ def region_metrics(plants, ufs, stock, demand_m3):
             "demand_mm3": demand / MEGA,
             "stock_mm3": held[region] / MEGA,
         }
-        for region, demand in regional_demand(demand_m3).items()
+        for region, demand in regional_demand(demand_m3, demand_shares).items()
     }
 
 
-def collect(study):
+def collect(study, demand_shares):
     study = study.resolve()
     scenarios = defaultdict(lambda: {"rows": [], "details": []})
     seen, sources = set(), set()
@@ -196,7 +217,7 @@ def collect(study):
     for scenario in scenarios.values():
         scenario["rows"].sort(key=lambda row: row["run"])
         paired_rows(scenario, scenarios[REFERENCE], exact=True)
-        scenario["details"] = [run_metrics(study / row["csv_path"]) for row in scenario["rows"]]
+        scenario["details"] = [run_metrics(study / row["csv_path"], demand_shares) for row in scenario["rows"]]
     return dict(scenarios)
 
 
@@ -239,8 +260,14 @@ def nested_values(scenario, section, item, key):
 
 
 def stats_row(base, metric, unit, values):
-    return {**base, "metric": metric, "unit": unit,
-            **summary(values, inferential=base.get("scenario_id") != CEILING)}
+    values = [value for value in values if value is not None]
+    if values:
+        stats = summary(values, inferential=base.get("scenario_id") != CEILING)
+    else:
+        stats = dict.fromkeys(("mean", "std", "sem", "cv", "min", "max", "median",
+                              "q025", "q975", "ci95_low", "ci95_high"))
+        stats.update(n=0, inference_status="no_observations")
+    return {**base, "metric": metric, "unit": unit, **stats}
 
 
 def annual_rows(scenarios):
@@ -369,11 +396,11 @@ def table(headers, rows):
 
 def annual_section(scenarios):
     rows = []
-    for scenario_id, scenario in scenarios.items():
+    for index, (scenario_id, scenario) in enumerate(scenarios.items(), start=1):
         effective = summary(annual_values(scenario, "annual_effective_coverage", 100.0),
                             inferential=scenario_id != CEILING)
         rows.append([
-            scenario_id,
+            f"{index}. {scenario['rows'][0]['scenario_name']}",
             len(scenario["rows"]),
             mean_std(annual_values(scenario, "annual_coverage", 100.0)),
             mean_std(annual_values(scenario, "annual_effective_coverage", 100.0)),
@@ -487,14 +514,14 @@ def historical_section(scenarios, historical):
     return intro + table(["Indicador", "Histórico", "Referência"], rows)
 
 
-def historical_coverage_section(scenarios, historical):
+def historical_coverage_section(scenarios, historical, demand_shares):
     reference = scenarios[REFERENCE]
     region_of = {plant: UF_REGION[uf] for plant, uf in reference["details"][0]["ufs"].items()}
     produced = defaultdict(float)
     for row in read_csv(PRODUCTION):
         produced[region_of[row["refinery_code"]]] += float(row["gasolina_a_m3"])
     demand = historical["demand_target_m3"]
-    regions = regional_demand(demand)
+    regions = regional_demand(demand, demand_shares)
     national = min(demand, historical["production_supplied_m3"]) / demand * 100
     isolated = sum(min(regions[region], produced[region]) for region in REGIONS) / demand * 100
     coverage_rows = [
@@ -519,18 +546,15 @@ def historical_coverage_section(scenarios, historical):
     intro = [
         "## Cobertura do Histórico 2025 com as mesmas simplificações",
         "",
-        "A demanda de cada região é a fatia populacional da demanda do país, pelo Censo 2022, com o "
-        "Centro-Oeste somado ao Sudeste, como no modelo. A cobertura nacional do Histórico é a produção "
-        "observada sobre a demanda, sem perdas, porque o Histórico não tem comboios. A parte que faltou foi "
-        "coberta por importação e estoque, que ficam fora do modelo.",
+        "A demanda histórica de cada região usa os mesmos pesos da bateria analisada, com o "
+        "Centro-Oeste somado ao Sudeste. A cobertura nacional do Histórico compara a produção "
+        "observada de gasolina A com a demanda estimada do país.",
         "",
-        "A cobertura efetiva do Histórico é um intervalo, e não um valor único, porque a ANP informa quanto "
-        "cada refinaria produziu, mas não quanta gasolina foi levada de uma região para outra. Na simulação, "
-        "cada comboio é registrado, então a cobertura efetiva sai exata. O menor valor supõe que nenhuma "
-        "região mandou gasolina para outra, e a sobra do Sul e do Sudeste ficou parada. O maior supõe que "
-        "toda a sobra chegou onde faltava, e por isso é igual à cobertura nacional. O valor real de 2025 "
-        "está entre os dois. Esse intervalo não é um intervalo de confiança: ele não vem da variação dos "
-        "sorteios, e sim da falta de dado sobre o transporte, então não diminui com mais execuções.",
+        "A cobertura efetiva do Histórico é apresentada como uma faixa para a contribuição da "
+        "produção nacional. O limite inferior assume que cada região utiliza apenas sua produção. "
+        "O limite superior assume que os excedentes atendem à demanda de outras regiões sem perdas. "
+        "A faixa descreve duas hipóteses de transferência. Os intervalos de confiança da simulação "
+        "refletem a variação entre execuções pareadas ou entre execuções de um mesmo cenário.",
         "",
     ]
     regional_intro = [
@@ -652,10 +676,10 @@ def refinery_section(scenarios):
 
 def seed_line(scenarios):
     seed = scenarios[REFERENCE]["rows"][0]["seed"]
-    return [f"Semente `{seed}`. Rodar a bateria com a mesma semente reproduz estes números.", ""]
+    return [f"Semente da bateria `{seed}`. As comparações usam os pares desta bateria.", ""]
 
 
-def report(study, scenarios, monthly, ceiling, comparisons):
+def report(study, scenarios, monthly, ceiling, comparisons, demand_shares):
     historical = json.loads(HISTORICAL.read_text(encoding="utf-8"))["annual"]
     lines = [
         f"# Análise da bateria `{study.name}`",
@@ -671,7 +695,7 @@ def report(study, scenarios, monthly, ceiling, comparisons):
     lines += reference_section(comparisons)
     lines += diagnostics_section(comparisons)
     lines += historical_section(scenarios, historical)
-    lines += historical_coverage_section(scenarios, historical)
+    lines += historical_coverage_section(scenarios, historical, demand_shares)
     lines += daily_section(scenarios)
     lines += ceiling_section(ceiling)
     lines += monthly_section(scenarios, monthly)
@@ -683,14 +707,18 @@ def report(study, scenarios, monthly, ceiling, comparisons):
 
 def source_hashes(study):
     sources = [study / "manifest.csv"]
+    regional_sales = study / REGIONAL_SALES_FILENAME
+    if regional_sales.is_file():
+        sources.append(regional_sales)
     sources += [(study / row["csv_path"]).resolve() for row in read_csv(study / "manifest.csv")]
     result = {}
     for path in sorted(set(sources)):
+        relative = path.resolve().relative_to(study)
         digest = hashlib.sha256()
         with path.open("rb") as handle:
             for block in iter(lambda: handle.read(1024 * 1024), b""):
                 digest.update(block)
-        result[str(path.relative_to(study))] = digest.hexdigest()
+        result[str(relative)] = digest.hexdigest()
     return result
 
 
@@ -702,9 +730,13 @@ def main():
     study = (Path(args.study) if args.study else max(
         (p for p in STUDIES.iterdir() if (p / "manifest.csv").is_file()),
         key=lambda path: path.stat().st_mtime)).resolve()
-    scenarios = collect(study)
+    study_analysis = (study / "analysis").resolve()
+    output = (args.output or study_analysis).resolve()
+    if output == study_analysis and not (study / REGIONAL_SALES_FILENAME).is_file() and output.exists():
+        raise ValueError("Historical analysis already exists; use --output to reanalyze it separately")
+    demand_shares = regional_demand_shares(study)
+    scenarios = collect(study, demand_shares)
     before = source_hashes(study)
-    output = (args.output or study / "analysis").resolve()
     # Generated files must never collide with a simulation CSV, even with --output.
     if output == study or any(output == (study / r["csv_path"]).resolve().parent
                               for group in scenarios.values() for r in group["rows"]):
@@ -722,13 +754,14 @@ def main():
     write_csv(output / "scenario_regions.csv", entity_rows(scenarios, "regions", "region", REGION))
     ceiling = ceiling_rows(scenarios)
     write_csv(output / "scenario_ceiling.csv", ceiling)
-    text = report(study, scenarios, monthly, ceiling, comparisons)
+    text = report(study, scenarios, monthly, ceiling, comparisons, demand_shares)
     (output / "report.md").write_text(text + "\n", encoding="utf-8")
     after = source_hashes(study)
     if before != after:
         raise RuntimeError("Simulation inputs changed during analysis; generated results must be discarded")
     metadata = {
-        "study": study.name, "analysis_version": 2, "simulation_inputs_unchanged": True,
+        "study": study.name, "analysis_version": 3, "simulation_inputs_unchanged": True,
+        "regional_demand_shares": demand_shares,
         "input_sha256": before, "confidence": CONFIDENCE,
         "comparison_method": "paired_t", "p_adjustment": "holm",
         "family_size": len(comparisons), "estimable_tests": sum(r["p_value"] is not None for r in comparisons),

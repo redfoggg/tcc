@@ -21,12 +21,11 @@ e 0,30 a partir de agosto (Resolução CNPE 9/2025). A série da ANP não
 separa gasolina comum e premium, e a fração da comum vale para o total.
 Proveniência: `derived_assumption_not_observed`.
 
-A série é nacional. Vendas por região não foram guardadas. A demanda do
-dia é dividida pela população do Censo Demográfico 2022 do IBGE
-(Instituto Brasileiro de Geografia e Estatística): Norte 17.354.884,
-Nordeste 54.658.515, Sul 29.937.706 e Sudeste 84.840.113. O Centro-Oeste,
-16.289.538, entra no Sudeste porque não tem refinaria no catálogo. As
-fatias estão em `docs/model_specification.md`.
+A série diária de demanda de gasolina A é nacional. A parcela de cada
+região corresponde à sua participação nas vendas anuais de gasolina C
+em 2025 (Tabela 3.5 do Anuário da ANP). O Centro-Oeste entra no Sudeste
+porque não tem refinaria no catálogo. As fatias estão em
+`docs/model_specification.md`.
 
 ## Capacidade
 
@@ -207,17 +206,12 @@ dessa capacidade, sinal de que ao menos um mês teve capacidade maior.
 **Efeito.** Mudanças de capacidade durante o ano não aparecem, e o teto
 de 100% impede reproduzir aquele mês da REPAR.
 
-### 7. Demanda regional pela população
+### 7. Demanda regional por participação nas vendas anuais
 
-**O quê.** A demanda do país é dividida entre as regiões pela população
-do Censo 2022. O Centro-Oeste entra no Sudeste.
-
-**Onde.** Em todo o modelo. É o que define quanto cada região pede.
-
-**Por quê.** As vendas por região não foram curadas, e o Centro-Oeste
-não tem refinaria no catálogo.
-
-**Efeito.** Consumo per capita diferente entre regiões não aparece.
+Os pesos refletem as diferenças regionais nas vendas observadas e são
+aplicados à demanda nacional de cada dia. As participações permanecem
+fixas ao longo do ano. A bateria histórica `20261022T182537Z` usou a
+população do Censo 2022 para esse rateio.
 
 ### 8. A mesma mistura de etanol para toda a gasolina
 
