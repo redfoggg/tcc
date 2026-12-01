@@ -9,7 +9,7 @@
 \LoadClass[
 % -- opções da classe memoir --
 12pt,				% tamanho da fonte
-openright,			% capítulos começam em pág ímpar (insere página vazia caso preciso)
+openany,			% capítulos começam em qualquer página (evita página vazia entre capítulos)
 twoside,			% para impressão em recto e verso. Oposto a oneside
 a4paper,			% tamanho do papel. 
 % -- opções da classe abntex2 --
@@ -22,7 +22,10 @@ a4paper,			% tamanho do papel.
 %french,				% idioma adicional para hifenização
 %spanish,			% idioma adicional para hifenização
 brazil,				% o último idioma é o principal do documento
-]{abntex2} % 12pt, frente e verso, cap. sempre inicia em pag. impar
+]{abntex2} % 12pt, frente e verso, cap. inicia na próxima página disponível
+
+% Evita páginas em branco forçadas para página ímpar em elementos pré-textuais e textuais
+\AtBeginDocument{\let\cleardoublepage\clearpage}
 
 % ---
 % PACOTES
@@ -40,7 +43,7 @@ brazil,				% o último idioma é o principal do documento
 \RequirePackage{microtype} 			% para melhorias de justificação
 \RequirePackage{amsmath}	
 \RequirePackage{icomma}				% Vírgula como decimal 
-\usepackage[printonlyused]{acronym} % Acrônimos
+\RequirePackage[printonlyused]{acronym} % Acrônimos
 % ---
 
 % ---

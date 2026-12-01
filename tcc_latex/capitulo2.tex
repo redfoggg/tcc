@@ -21,19 +21,45 @@ petróleo e derivados \cite{neiro2004} e para o planejamento de
 investimentos na infraestrutura logística de distribuição
 \cite{fiorencio2015}.
 
+A gasolina automotiva é uma mistura de hidrocarbonetos obtida a partir
+do processamento de correntes de petróleo. No Brasil, a distinção
+entre gasolina A e gasolina C diz respeito à adição de etanol anidro
+combustível. A \textbf{gasolina A} é o produto sem essa adição,
+produzido por agentes autorizados, como refinarias, centrais
+petroquímicas e formuladores, e vendido às distribuidoras de
+combustíveis \cite{anp-gasolina2026}.
+
+A \textbf{gasolina C} resulta da mistura de gasolina A com etanol
+anidro, realizada pelas distribuidoras no percentual estabelecido pela
+legislação, e é o produto vendido ao consumidor final nos postos
+revendedores. O volume de gasolina C comercializado inclui, portanto,tanto a parcela de gasolina A quanto a de etanol
+\cite{anp-gasolina2026}.
+
+O teor de etanol depende da categoria do combustível e do período
+considerado. Em 2025, ano-base deste trabalho, o teor obrigatório na
+gasolina C comum passou de $27\%$ para $30\%$ em volume a partir de
+1\textsuperscript{o} de agosto, conforme a Resolução CNPE n\textsuperscript{o}~9, de 25 de junho de 2025,
+que fixou em $25\%$ o teor da gasolina C \emph{premium}
+\cite{cnpe-resolucao9-2025,anp-e30-2025}.
+
+Essa distinção é central para este trabalho: as refinarias produzem
+gasolina A, mas os dados públicos de consumo referem-se às vendas de
+gasolina C. Comparar produção e demanda exige, portanto, converter as
+vendas para uma base volumétrica compatível, descontando a parcela de
+etanol presente no combustível comercializado.
+
 Este trabalho se insere nessa linha, mas com um recorte diferente:
 em vez de minimizar custos ou maximizar margens, o modelo proposto
 busca minimizar a demanda não atendida de gasolina A no país. Para
 fundamentar esse modelo e sua implementação, este capítulo apresenta,
 na ordem: (i) a formulação geral da Programação Linear, base do
 planejador diário; (ii) o HiGHS, solucionador utilizado para resolver
-o problema; (iii) a distinção entre gasolina A e gasolina C, necessária
-para converter os dados de vendas em demanda de produção; e (iv) o
+o problema; e (iii) o
 ecossistema Erlang/Elixir, sobre o qual foi construído o simulador que
 reproduz a operação das refinarias e o transporte entre elas.
 
 % ------------------------------------------------------------
-\section{Programação Linear}
+\section{Conceitos de Programação Linear}
 
 Muitos problemas práticos consistem em maximizar ou minimizar um
 objetivo dispondo de recursos limitados e sujeitos a restrições
@@ -102,7 +128,25 @@ problemas de grande porte, como o método simplex \cite{dantzig1963},
 explica o amplo uso da Programação Linear em problemas de alocação de
 recursos escassos.
 
-\subsection{HiGHS}
+\section{Componentes de Software Utilizados}
+
+A Figura \ref{fig:diagrama_componentes} apresenta o ecossistema de software 
+utilizado e manipulado neste trabalho. O simulador desenvolvido representa cada refinaria e
+cada comboio como uma entidade independente, que mantém seu próprio
+estado e troca mensagens com as demais. Esse tipo de modelagem exige
+uma plataforma capaz de executar grande número de processos
+concorrentes com baixo custo, o que motivou a escolha do ecossistema
+Erlang, descrito nesta seção.
+
+\begin{figure}[htb]
+\caption{\label{fig:diagrama_componentes}Diagrama dos componentes de software neste trabalho.}
+\begin{center}
+\includegraphics[width=1\linewidth]{Figuras/diagrama_componentes.png}
+\end{center}
+\legend{Fonte: Elaborado pelo autor.}
+\end{figure}
+
+\subsection{Software HiGHS}
 
 O HiGHS é um \emph{software} de código aberto, escrito em C++, para a
 solução de problemas de Programação Linear (LP), Programação Inteira
@@ -120,50 +164,14 @@ processado em cada refinaria e as faltas e sobras dos balanços de
 gasolina.
 
 % ------------------------------------------------------------
-\section{Gasolina A e gasolina C}
 
-A gasolina automotiva é uma mistura de hidrocarbonetos obtida a partir
-do processamento de correntes de petróleo. No Brasil, a distinção
-entre gasolina A e gasolina C diz respeito à adição de etanol anidro
-combustível. A \textbf{gasolina A} é o produto sem essa adição,
-produzido por agentes autorizados, como refinarias, centrais
-petroquímicas e formuladores, e vendido às distribuidoras de
-combustíveis \cite{anp-gasolina2026}.
-
-A \textbf{gasolina C} resulta da mistura de gasolina A com etanol
-anidro, realizada pelas distribuidoras no percentual estabelecido pela
-legislação, e é o produto vendido ao consumidor final nos postos
-revendedores. O volume de gasolina C comercializado inclui, portanto,
-tanto a parcela de gasolina A quanto a de etanol
-\cite{anp-gasolina2026}.
-
-O teor de etanol depende da categoria do combustível e do período
-considerado. Em 2025, ano-base deste trabalho, o teor obrigatório na
-gasolina C comum passou de $27\%$ para $30\%$ em volume a partir de
-1\textsuperscript{o} de agosto, conforme a Resolução CNPE n\textsuperscript{o}~9, de 25 de junho de 2025,
-que fixou em $25\%$ o teor da gasolina C \emph{premium}
-\cite{cnpe-resolucao9-2025,anp-e30-2025}.
-
-Essa distinção é central para este trabalho: as refinarias produzem
-gasolina A, mas os dados públicos de consumo referem-se às vendas de
-gasolina C. Comparar produção e demanda exige, portanto, converter as
-vendas para uma base volumétrica compatível, descontando a parcela de
-etanol presente no combustível comercializado.
 
 % ------------------------------------------------------------
-\section{BEAM, Erlang e Elixir}
+\subsection{Os Componentes BEAM, Erlang e Elixir}
 \label{sec:beam}
 
-O simulador desenvolvido neste trabalho representa cada refinaria e
-cada comboio como uma entidade independente, que mantém seu próprio
-estado e troca mensagens com as demais. Esse tipo de modelagem exige
-uma plataforma capaz de executar grande número de processos
-concorrentes com baixo custo, o que motivou a escolha do ecossistema
-Erlang, descrito nesta seção.
 
-\subsection{BEAM e ERTS}
-
-A BEAM (\emph{Bogdan's/Björn's Erlang Abstract Machine}) é a máquina
+O sistema BEAM (\emph{Bogdan's/Björn's Erlang Abstract Machine}) é a máquina
 virtual que executa o código dos programas no \emph{Erlang Runtime
 System} (ERTS) \cite{hogberg2020}. Embora frequentemente
 confundida com o próprio ambiente de execução, a BEAM apenas executa
@@ -172,7 +180,7 @@ instruções operam sobre registradores nomeados. Por isso, conceitos
 como processos, portas e tabelas ETS não pertencem à BEAM, mas ao
 ERTS.
 
-O ERTS é o conjunto que fornece a infraestrutura e as funcionalidades
+O componente {ERTS} é o conjunto que fornece a infraestrutura e as funcionalidades
 básicas para executar um sistema Erlang. Ele inclui o emulador (a
 BEAM); um gerenciador de concorrência, com escalonadores próprios,
 capaz de gerenciar milhões de processos leves; uma camada de baixo
@@ -180,9 +188,9 @@ nível para operações assíncronas de entrada e saída e para a
 comunicação entre nós distribuídos; e as BIFs (\emph{built-in
 functions}), funções nativas do módulo fundamental \textit{erlang}.
 
-\subsection{Elixir}
+% \subsection{Elixir}
 
-Elixir é uma linguagem funcional, de tipagem dinâmica, que compila para
+O componente \textit{Elixir} é uma linguagem funcional, de tipagem dinâmica, que compila para
 a BEAM e, portanto, executa sobre o mesmo ambiente que os programas
 Erlang. Sua versão 0.5.0 foi lançada em 25 de maio de 2012
 \cite{Valim:2012}, 26 anos após a criação do Erlang na Ericsson, em
@@ -203,9 +211,6 @@ sistemas, como C ou Rust, por meio de NIFs (\emph{Native Implemented
 Functions}). Essas funções são carregadas pela BEAM e executadas com o
 desempenho do código nativo, o que permite delegar a elas as partes
 computacionalmente mais pesadas de uma aplicação.
-
-\subsection{OTP}
-
 O OTP (\emph{Open Telecom Platform}) é uma coleção de bibliotecas e
 \emph{middleware} que integra a distribuição de código aberto do
 Erlang. É tão essencial à linguagem que é comum referir-se a ela como
@@ -214,15 +219,12 @@ supervisionar processos e para gerenciar a comunicação entre eles,
 dos quais dois são utilizados neste trabalho: o \texttt{GenServer} e
 o \texttt{Supervisor}.
 
-\subsubsection{GenServer}
-
 O \texttt{GenServer} é o comportamento do OTP que representa um
 processo servidor genérico: um processo com estado próprio, capaz de
 receber e enviar mensagens. Por ser leve, pode ser instanciado aos
 milhares para representar sistemas com muitas entidades que operam
 de forma concorrente.
 
-\subsubsection{Supervisor}
 
 O \texttt{Supervisor} atua em conjunto com os \texttt{GenServer}s. É
 ele que inicia os processos filhos, acompanha sua execução e os

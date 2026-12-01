@@ -1,0 +1,90 @@
+\changetocdepth {4}
+\babel@toc {brazil}{}\relax 
+\babel@toc {brazil}{}\relax 
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {1}\MakeTextUppercase []{Introdução}}{15}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Contexto atual e histórico da otimização em economias em escala}{15}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Objetivos, Justificativa e Contribuições}{17}{section.1.2}%
+\contentsline {subsection}{\numberline {1.2.1}Objetivo Geral}{17}{subsection.1.2.1}%
+\contentsline {subsection}{\numberline {1.2.2}Objetivos Específicos}{17}{subsection.1.2.2}%
+\contentsline {subsection}{\numberline {1.2.3}Justificativa}{17}{subsection.1.2.3}%
+\contentsline {subsection}{\numberline {1.2.4}Principais Contribuições do Trabalho}{18}{subsection.1.2.4}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {2}\MakeTextUppercase []{Fundamentação Teórica}}{19}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Conceitos de Programação Linear}{20}{section.2.1}%
+\contentsline {subsection}{\numberline {2.1.1}Formulação geral}{20}{subsection.2.1.1}%
+\contentsline {section}{\numberline {2.2}Componentes de Software Utilizados}{21}{section.2.2}%
+\contentsline {subsection}{\numberline {2.2.1}Software HiGHS}{21}{subsection.2.2.1}%
+\contentsline {subsection}{\numberline {2.2.2}Os Componentes BEAM, Erlang e Elixir}{21}{subsection.2.2.2}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {3}\MakeTextUppercase []{Metodologia}}{24}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Função objetivo do planejamento diário}{24}{section.3.1}%
+\contentsline {subsection}{\numberline {3.1.1}Restrições do planejamento diário}{26}{subsection.3.1.1}%
+\contentsline {section}{\numberline {3.2}Distribuição de gasolina entre refinarias}{29}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Dados e hipóteses}{30}{section.3.3}%
+\contentsline {section}{\numberline {3.4}Indicadores}{32}{section.3.4}%
+\contentsline {section}{\numberline {3.5}Desenho experimental}{33}{section.3.5}%
+\contentsline {section}{\numberline {3.6}Cenários}{34}{section.3.6}%
+\contentsline {subsection}{\numberline {3.6.1}Cenário 1 -- Referência}{34}{subsection.3.6.1}%
+\contentsline {subsection}{\numberline {3.6.2}Cenário 2 -- REAM e RPCC com rendimentos históricos}{34}{subsection.3.6.2}%
+\contentsline {subsection}{\numberline {3.6.3}Cenário 3 -- Rendimento mínimo}{35}{subsection.3.6.3}%
+\contentsline {subsection}{\numberline {3.6.4}Cenário 4 -- Paradas produtivas}{35}{subsection.3.6.4}%
+\contentsline {subsection}{\numberline {3.6.5}Cenário 5 -- Choque de demanda}{35}{subsection.3.6.5}%
+\contentsline {subsection}{\numberline {3.6.6}Cenário 6 -- Demanda mensal variável}{35}{subsection.3.6.6}%
+\contentsline {subsection}{\numberline {3.6.7}Cenário 7 -- Manutenção escalonada}{35}{subsection.3.6.7}%
+\contentsline {subsection}{\numberline {3.6.8}Cenário 8 -- Alta falha de remessa}{36}{subsection.3.6.8}%
+\contentsline {subsection}{\numberline {3.6.9}Cenário 9 -- Rotas bloqueadas}{36}{subsection.3.6.9}%
+\contentsline {subsection}{\numberline {3.6.10}Cenário 10 -- Variação do teto de \ac {FUT}}{36}{subsection.3.6.10}%
+\contentsline {section}{\numberline {3.7}Tratamento estatístico dos resultados}{36}{section.3.7}%
+\contentsline {subsection}{\numberline {3.7.1}Desvio padrão e erro padrão}{36}{subsection.3.7.1}%
+\contentsline {subsection}{\numberline {3.7.2}Teste t pareado}{37}{subsection.3.7.2}%
+\contentsline {subsection}{\numberline {3.7.3}Valor $p$ bruto}{38}{subsection.3.7.3}%
+\contentsline {subsection}{\numberline {3.7.4}Valor $p$ ajustado por Holm}{38}{subsection.3.7.4}%
+\contentsline {subsection}{\numberline {3.7.5}Intervalos de confiança}{38}{subsection.3.7.5}%
+\contentsline {section}{\numberline {3.8}Síntese dos elementos da análise}{38}{section.3.8}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {4}\MakeTextUppercase []{Resultados e discussão}}{40}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Cenário de referência e comparação com o Histórico 2025}{40}{section.4.1}%
+\contentsline {section}{\numberline {4.2}REAM e RPCC com rendimentos históricos}{41}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Distribuição regional da produção e dependência logística}{43}{section.4.3}%
+\contentsline {section}{\numberline {4.4}Efeitos dos cenários sobre a cobertura}{44}{section.4.4}%
+\contentsline {subsection}{\numberline {4.4.1}Alterações na produção e na demanda}{45}{subsection.4.4.1}%
+\contentsline {subsection}{\numberline {4.4.2}Restrições e falhas no transporte}{45}{subsection.4.4.2}%
+\contentsline {section}{\numberline {4.5}Sensibilidade ao teto de utilização das refinarias}{46}{section.4.5}%
+\contentsline {subsection}{\numberline {4.5.1}Cobertura efetiva por teto}{46}{subsection.4.5.1}%
+\contentsline {subsection}{\numberline {4.5.2}Comparação de cada teto com a referência}{47}{subsection.4.5.2}%
+\contentsline {subsection}{\numberline {4.5.3}Ganhos a cada aumento do teto}{48}{subsection.4.5.3}%
+\contentsline {section}{\numberline {4.6}Continuidade do atendimento ao longo dos dias}{48}{section.4.6}%
+\contentsline {section}{\numberline {4.7}Síntese e limitações dos resultados}{50}{section.4.7}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {5}\MakeTextUppercase []{Conclusão}}{52}{chapter.5}%
+\vspace {\cftbeforechapterskip }
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\contentsline {chapter}{\MakeTextUppercase []{Refer\^encias}}{54}{section*.25}%
+\renewcommand *{\cftappendixname }{AP\^ENDICE \space }
+\setlength {\cftpartindent }{\cftlastnumwidth } \setlength {\cftpartnumwidth }{2em}
+\cftinsert {A}
+\contentsline {part}{\uppercase {Ap\^endices}}{58}{section*.26}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\cftinsert {A}
+\contentsline {appendix}{\chapternumberline {A}\MakeTextUppercase []{Detalhes de implementação do simulador}}{59}{appendix.A}%
+\contentsline {section}{\numberline {A.1}Arquitetura e implementação do simulador}{59}{section.A.1}%
+\contentsline {section}{\numberline {A.2}Modelagem das refinarias}{61}{section.A.2}%
+\contentsline {section}{\numberline {A.3}Modelagem e funcionamento da logística centralizada}{62}{section.A.3}%
+\contentsline {subsection}{\numberline {A.3.1}Modelagem dos comboios}{64}{subsection.A.3.1}%
+\contentsline {section}{\numberline {A.4}\emph {Runner}: o coordenador da simulação}{65}{section.A.4}%
+\contentsline {subsection}{\numberline {A.4.1}Criação e encerramento de uma execução}{67}{subsection.A.4.1}%
+\contentsline {subsection}{\numberline {A.4.2}O ciclo diário da simulação}{68}{subsection.A.4.2}%
+\contentsline {section}{\numberline {A.5}O planejador e a função objetivo}{71}{section.A.5}%
+\contentsline {subsection}{\numberline {A.5.1}O que o solucionador decide}{72}{subsection.A.5.1}%
+\contentsline {subsection}{\numberline {A.5.2}Preparação dos limites operacionais}{72}{subsection.A.5.2}%
+\contentsline {subsection}{\numberline {A.5.3}Conversão da gasolina em petróleo equivalente}{73}{subsection.A.5.3}%
+\contentsline {subsection}{\numberline {A.5.4}O solucionador em Rust: a função objetivo no código}{73}{subsection.A.5.4}%
+\contentsline {section}{\numberline {A.6}Extração e tratamento dos dados da ANP}{76}{section.A.6}%
