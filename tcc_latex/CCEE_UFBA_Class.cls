@@ -107,7 +107,7 @@ brazil,				% o último idioma é o principal do documento
 			\centering\bfseries\large
 			{\ABNTEXchapterfont\large Universidade Federal da Bahia} \vfill
 			{\ABNTEXchapterfont\large Escola Politécnica} \vfill
-			{\ABNTEXchapterfont\large Colegiado do Curso de Eng. Elétrica}
+			{\ABNTEXchapterfont\large Colegiado do Curso de Engenharia de Computação}
 		\end{minipage}%
 		\begin{minipage}[b]{0.2\textwidth}
 			\includegraphics[width=\linewidth]{./Figuras/brasao_escola_politecnica}
