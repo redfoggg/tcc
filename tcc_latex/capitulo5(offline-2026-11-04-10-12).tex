@@ -1,0 +1,132 @@
+\chapter{Resultados e discussão}
+
+Abaixo mostraremos o resultado de uma batéria de execuções que foi executada, a \texttt{20261022T182537Z}.
+
+\section{Cenário de referência e comparação com o Histórico 2025}
+
+Esse cenário que atua como balizador do projeto, detêm a aproximação mais fiel, dada as simplificações já explicadas, com o histórico usado como controle deste projeto.
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Histórico 2025 e cenário de referência]{Comparação entre o Histórico 2025 e o cenário de referência. Os resultados simulados são apresentados como média e desvio padrão.}
+\label{tab-historico-referencia}
+\begin{tabular}{p{6.0cm}|p{4.3cm}|p{4.3cm}}
+\hline
+\textbf{Indicador} & \textbf{Histórico 2025} & \textbf{Referência}\\
+\hline
+Produção de gasolina A ($Mm^{3}$) &
+$28{,}25$ & $33{,}32 \pm 0{,}07$\\
+\hline
+Demanda estimada ($Mm^{3}$) &
+$33{,}44$ & $33{,}44$\\
+\hline
+FUT (\%) &
+$82{,}8$ & $98{,}4 \pm 0{,}3$\\
+\hline
+Cobertura nacional (\%) &
+$84{,}47$ & $99{,}16 \pm 0{,}24$\\
+\hline
+Cobertura efetiva (\%) &
+$75{,}77$ a $84{,}47$\textsuperscript{1} &
+$99{,}08 \pm 0{,}28$\\
+\hline
+\end{tabular}
+\legend{Fonte: Produzido pelos autores}
+{\footnotesize \textsuperscript{1}Limites calculados sob hipóteses de transferência entre regiões. Não representam um intervalo de confiança.\par}
+\end{table}
+
+Como podemos ver no caso da referência, há uma possibilidade de chegar muito próximo da demanda nacional completa só com essas $11$ refinarias, dada as condições simuladas, e os principais alavancadores desse resultado é o fato visto em tabela também do \ac{FUT} ser maior que o histórico, o planejamento ajuda a não precisar rodar desnecessariamente em $100\%$ e nem sequer em $99\%$ pois são valores fisicamente insustentáveis a longo prazo e dificilmente num cenário realista seria possível manter todo parque a $100\%$(ou acima) há não ser por um semestre ou trimestre específico. O cenário de referência por outro lado já nos dá insumo suficientes para concluir que um melhor manejo no potencial das refinarias já nos dá um bom resultado.
+
+É interessante notar também que a cobertura efetiva ficou muito próxima da cobertura nacional, o que significa que mesmo considerando taxas altas de acidentes($1\%-5\%$ já é alto), o modelo consegue entregar as regiões. Este valor porém não é diretamente comparável com o dado histórico afinal a demanda regional neste trabalho foi uma estimativa baseada em censo populacional, algo que não se transcreve na realidade pois alguma regiões tem mais demanda que outras independente de população, como áreas altamente industrializadas.
+
+\section{Distribuição regional da produção e dependência logística}
+
+Dado a divisão mencionada anteriormente, a distribuição entre regiões que nas condições simuladas conseguiram ser autossuficientes e aquelas que dependem de outras regiões pode ser vista na seguinte tabela \ref{tab-resultados-regionais}
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Produção e atendimento regional]{Demanda, autossuficiência e cobertura efetiva por região. Os resultados da referência são apresentados como média e desvio padrão.}
+\label{tab-resultados-regionais}
+\begin{tabular}{p{2.1cm}|p{2.4cm}|p{3.1cm}|p{3.4cm}|p{3.6cm}}
+\hline
+\textbf{Região} &
+\textbf{Demanda ($Mm^{3}$)} &
+\textbf{Autossuficiência histórica (\%)} &
+\textbf{Autossuficiência na referência (\%)} &
+\textbf{Cobertura efetiva na referência (\%)}\\
+\hline
+Norte &
+$2{,}86$ & $11{,}9$ &
+$24{,}0 \pm 0{,}2$ & $96{,}4 \pm 3{,}1$\\
+\hline
+Nordeste &
+$9{,}00$ & $37{,}9$ &
+$60{,}8 \pm 0{,}6$ & $97{,}8 \pm 1{,}6$\\
+\hline
+Sudeste\textsuperscript{1} &
+$16{,}65$ & $106{,}5$ &
+$117{,}2 \pm 0{,}3$ & $100{,}0 \pm 0{,}0$\\
+\hline
+Sul &
+$4{,}93$ & $137{,}0$ &
+$154{,}9 \pm 1{,}1$ & $100{,}0 \pm 0{,}0$\\
+\hline
+\end{tabular}
+\legend{Fonte: Produzido pelos autores}
+{\footnotesize \textsuperscript{1}Inclui a demanda atribuída ao Centro-Oeste no modelo.\par}
+\end{table}
+
+Norte e Nordeste então acabam por não ser autossuficientes nessas condições, o Norte inclusive por só ter uma refinaria é o que mais sofre, mas na última coluna podemos observar que a cobertura efetiva continua muito próxima do $100\%$, dado que o Sul e o Sudeste conseguem prover a falta das outras regiões. 
+
+Um ponto de atenção a esse resultado em específico é a discrepância de demanda no Sul com sua produção, isso advém da simplificação da demanda que fizemos, o Sul no escopo real tem uma demanda possivelmente maior que uma estimativa per capta dado ao grau de industrialização presente na região, porém sua população é inferior ao Nordeste e por isso nessas condições vemos um superavit muito superior ao da vida real, ainda sim o resultado simulado é importante para entender quais regiões tem deficiência energética e quais não e portanto entender onde potencialmente podemos aprimorar seja a produção ou logística de repasse.
+
+É conclusivo também que o mero aumento da produção nacional não é suficiente para uma cobertura efetiva no país, sendo necessárias uma forte logística para suprir toda a nação dada a capacidade nacional instalada atual das refinarias selecionadas e as condições de simulação.
+
+\section{Efeito dos cenários sobre a cobertura}
+
+Tomando a referência agora como experimento base, fazemos uma série de alterações em algumas das condições de simulação selecionadas, como rendimento, paradas das refinarias, choques de demanda e etc, e comparamos o quanto cada uma dessas mudanças impacta no resultado do projeto.
+
+\subsection{Alterações na produção e na demanda}
+
+Nos cenários nos quais alteramos ou a produção, desativando refinarias temporariamente ou com rendimentos abaixo da média histórica(assumindo o mínimo sempre), ou a demanda, criando uma demanda acima do esperado.
+
+\begin{table}[htb]
+\ABNTEXfontereduzida
+\caption[Efeito das alterações produtivas e de demanda]{Cobertura efetiva média e diferença média pareada em relação à referência nos cenários de alterações produtivas e de demanda.}
+\label{tab-cenarios-producao-demanda}
+\begin{tabular}{p{5.4cm}|p{4.3cm}|p{4.9cm}}
+\hline
+\textbf{Cenário} &
+\textbf{Cobertura efetiva (\%)} &
+\textbf{Diferença para a referência (p.p.)}\\
+\hline
+Referência &
+$99{,}08$ & ---\\
+\hline
+Rendimento mínimo &
+$83{,}23$ & $-15{,}85$\\
+\hline
+Paradas produtivas &
+$92{,}32$ & $-6{,}76$\\
+\hline
+Manutenção escalonada &
+$91{,}09$ & $-7{,}99$\\
+\hline
+Choque de demanda &
+$88{,}05$ & $-11{,}03$\\
+\hline
+Demanda mensal &
+$94{,}54$ & $-4{,}54$\\
+\hline
+\end{tabular}
+\legend{Fonte: Produzido pelos autores}
+\end{table}
+
+
+\subsection{Restrições e falhas no transporte}
+
+\section{Sensibilidade ao teto de utilização das refinarias}
+
+\section{Continuidade do atendimento ao longo dos dias}
+
+\section{Síntese e limitações dos resultados}
